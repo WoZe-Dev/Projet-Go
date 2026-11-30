@@ -20,14 +20,19 @@ import (
 )
 
 var (
-	logoStyle    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#EC5A13")) // orange leboncoin
-	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))                 // vert
-	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))                  // rouge
-	mutedStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))                  // gris
-	priceStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("10"))      // prix en vert gras
+	logoStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(leboncoinOrange)) // orange leboncoin
+	bannerStyle = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(lipgloss.Color(leboncoinOrange)).
+			Padding(0, 2).
+			MarginBottom(1)
+	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))            // vert
+	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))             // rouge
+	mutedStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))             // gris
+	priceStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("10")) // prix en vert gras
 	cardStyle    = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
-			BorderForeground(lipgloss.Color("#EC5A13")).
+			BorderForeground(lipgloss.Color(leboncoinOrange)).
 			Padding(1, 2).
 			Margin(1, 0)
 )
@@ -55,6 +60,9 @@ func main() {
 	connectedEmail := ""
 
 	ui.Logo("leboncoin")
+	lipgloss.Println(bannerStyle.Render(
+		logoStyle.Render("leboncoin") + "  " + mutedStyle.Render("plateforme d'annonces en ligne de commande"),
+	))
 
 	for {
 		var choice string
@@ -81,6 +89,7 @@ func main() {
 		switch choice {
 		case "browse":
 			browseProducts(server, connectedEmail)
+			runProductsBrowser(api, connectedEmail)
 		case "create_product":
 			createProduct(server)
 		case "login":
@@ -98,14 +107,49 @@ func main() {
 	}
 }
 
+// leboncoinTheme personnalise les couleurs des formulaires huh aux couleurs de leboncoin.
+func leboncoinTheme() huh.Theme {
+	return huh.ThemeFunc(func(isDark bool) *huh.Styles {
+		s := huh.ThemeCharm(isDark)
+		orange := lipgloss.Color(leboncoinOrange)
+		amber := lipgloss.Color(leboncoinAmber)
+
+		s.Focused.Base = s.Focused.Base.BorderForeground(orange)
+		s.Focused.Title = s.Focused.Title.Foreground(orange).Bold(true)
+		s.Focused.SelectSelector = s.Focused.SelectSelector.Foreground(orange)
+		s.Focused.SelectedOption = s.Focused.SelectedOption.Foreground(orange).Bold(true)
+		s.Focused.TextInput.Cursor = s.Focused.TextInput.Cursor.Foreground(orange)
+		s.Focused.TextInput.Prompt = s.Focused.TextInput.Prompt.Foreground(amber)
+		s.Focused.FocusedButton = s.Focused.FocusedButton.Background(orange)
+
+		return s
+	})
+}
+
+// runForm exécute un formulaire huh avec le thème personnalisé leboncoin.
+func runForm(groups ...*huh.Group) error {
+	return huh.NewForm(groups...).WithTheme(leboncoinTheme()).Run()
+}
+
+// choose affiche un menu et retourne la valeur de l'option choisie.
+func choose(title string, options []huh.Option[string]) (string, error) {
+	var choice string
+
+	err := runForm(huh.NewGroup(
+		huh.NewSelect[string]().Title(title).Options(options...).Value(&choice),
+	))
+
+	return choice, err
+}
+
 // login demande l'email et le mot de passe. Retourne l'email si la connexion réussit, "" sinon.
 func login(server *client.Client) string {
 	var email, password string
 
-	err := huh.NewForm(huh.NewGroup(
+	err := runForm(huh.NewGroup(
 		huh.NewInput().Title("Email").Value(&email),
 		huh.NewInput().Title("Mot de passe").EchoMode(huh.EchoModePassword).Value(&password),
-	)).Run()
+	))
 	if err != nil {
 		return ""
 	}
@@ -124,10 +168,10 @@ func login(server *client.Client) string {
 func register(server *client.Client) {
 	var email, password string
 
-	err := huh.NewForm(huh.NewGroup(
+	err := runForm(huh.NewGroup(
 		huh.NewInput().Title("Email").Value(&email),
 		huh.NewInput().Title("Mot de passe").Description("8 caractères minimum").EchoMode(huh.EchoModePassword).Value(&password),
-	)).Run()
+	))
 	if err != nil {
 		return
 	}
@@ -146,10 +190,10 @@ func register(server *client.Client) {
 func confirm(server *client.Client, email string) {
 	var code string
 
-	err := huh.NewForm(huh.NewGroup(
+	err := runForm(huh.NewGroup(
 		huh.NewInput().Title("Email").Value(&email),
 		huh.NewInput().Title("Code de confirmation").Description("Reçu par email").Value(&code),
-	)).Run()
+	))
 	if err != nil {
 		return
 	}
@@ -167,9 +211,9 @@ func confirm(server *client.Client, email string) {
 func forgotPassword(server *client.Client) {
 	var email string
 
-	err := huh.NewForm(huh.NewGroup(
+	err := runForm(huh.NewGroup(
 		huh.NewInput().Title("Email du compte").Value(&email),
-	)).Run()
+	))
 	if err != nil {
 		return
 	}
@@ -188,11 +232,11 @@ func forgotPassword(server *client.Client) {
 func resetPassword(server *client.Client, email string) {
 	var code, password string
 
-	err := huh.NewForm(huh.NewGroup(
+	err := runForm(huh.NewGroup(
 		huh.NewInput().Title("Email").Value(&email),
 		huh.NewInput().Title("Code de réinitialisation").Description("Reçu par email, valable 15 minutes").Value(&code),
 		huh.NewInput().Title("Nouveau mot de passe").Description("8 caractères minimum").EchoMode(huh.EchoModePassword).Value(&password),
-	)).Run()
+	))
 	if err != nil {
 		return
 	}
@@ -284,7 +328,7 @@ func createProduct(apiClient *client.Client) {
 		conditionOptions = append(conditionOptions, huh.NewOption(c, c))
 	}
 
-	err := huh.NewForm(
+	err := runForm(
 		huh.NewGroup(
 			huh.NewInput().Title("Titre de l'annonce").Placeholder("Ex : Vélo de ville").Value(&title),
 			huh.NewInput().Title("Prix (€)").Placeholder("Ex : 120 ou 0 pour gratuit").Value(&priceInput),
@@ -307,7 +351,7 @@ func createProduct(apiClient *client.Client) {
 		huh.NewGroup(
 			huh.NewText().Title("Description").Placeholder("Décrivez votre produit...").Value(&description),
 		),
-	).Run()
+	)
 	if err != nil {
 		return
 	}
