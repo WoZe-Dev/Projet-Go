@@ -233,7 +233,7 @@ func browseProducts(apiClient *client.Client, connectedEmail string) {
 
 	options := make([]huh.Option[int], 0, len(products)+1)
 	for _, p := range products {
-		label := fmt.Sprintf("%s — %s (%s)", p.Title, formatPrice(p.Price), p.Location)
+		label := fmt.Sprintf("[%s] %s — %s (%s)", p.Reference, p.Title, formatPrice(p.Price), p.Location)
 		options = append(options, huh.NewOption(label, p.ID))
 	}
 	options = append(options, huh.NewOption("← Retour", 0))
@@ -338,8 +338,9 @@ func createProduct(apiClient *client.Client) {
 // showProductCard affiche une fiche produit simple et lisible dans le terminal.
 func showProductCard(p api.Product) {
 	content := fmt.Sprintf(
-		"%s\n%s\n\n%s\n\n%s\n\n%s",
+		"%s  %s\n%s\n\n%s\n\n%s\n\n%s",
 		logoStyle.Render(p.Title),
+		mutedStyle.Render("("+p.Reference+")"),
 		priceStyle.Render(formatPrice(p.Price)),
 		mutedStyle.Render(fmt.Sprintf("Catégorie : %s  •  État : %s  •  Lieu : %s", p.Category, p.Condition, p.Location)),
 		p.Description,

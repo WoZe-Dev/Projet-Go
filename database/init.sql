@@ -29,6 +29,8 @@ CREATE TABLE sessions (
 -- Annonces publiées par les utilisateurs sur la plateforme.
 CREATE TABLE products (
     id SERIAL PRIMARY KEY,
+    -- Identifiant métier généré automatiquement (ex : PDT-7D2K8N)
+    reference TEXT NOT NULL UNIQUE,
     title TEXT NOT NULL,
     description TEXT NOT NULL,
     price NUMERIC(10, 2) NOT NULL CHECK (price >= 0),

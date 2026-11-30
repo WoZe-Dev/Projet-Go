@@ -5,6 +5,7 @@ import "time"
 // Product représente une fiche produit échangée entre le serveur et le client.
 type Product struct {
 	ID          int       `json:"id"`
+	Reference   string    `json:"reference"`
 	Title       string    `json:"title"`
 	Description string    `json:"description"`
 	Price       float64   `json:"price"`

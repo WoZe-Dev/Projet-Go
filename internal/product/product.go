@@ -2,6 +2,7 @@
 package product
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"math"
@@ -34,6 +35,7 @@ var (
 // Product représente un produit (une annonce) mis en vente sur leboncoin.
 type Product struct {
 	ID          int
+	Reference   string
 	Title       string
 	Description string
 	Price       float64
@@ -45,9 +47,15 @@ type Product struct {
 	CreatedAt   time.Time
 }
 
-// New crée un Product nettoyé (espaces supprimés autour des champs texte).
+// GenerateReference génère un identifiant métier aléatoire au format "PDT-XXXXXX".
+func GenerateReference() string {
+	return "PDT-" + rand.Text()[:6]
+}
+
+// New crée un Product nettoyé avec un identifiant métier généré automatiquement.
 func New(title, description string, price float64, category, condition, location string, sellerID int) Product {
 	return Product{
+		Reference:   GenerateReference(),
 		Title:       strings.TrimSpace(title),
 		Description: strings.TrimSpace(description),
 		Price:       math.Round(price*100) / 100,
@@ -98,6 +106,7 @@ func (p Product) FormattedPrice() string {
 func (p Product) ToAPI() api.Product {
 	return api.Product{
 		ID:          p.ID,
+		Reference:   p.Reference,
 		Title:       p.Title,
 		Description: p.Description,
 		Price:       p.Price,

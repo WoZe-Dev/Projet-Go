@@ -20,12 +20,16 @@ func NewStore(db *sql.DB) *Store {
 
 // Create enregistre un nouveau produit en base et retourne la fiche complète.
 func (store *Store) Create(p Product) (Product, error) {
+	if p.Reference == "" {
+		p.Reference = GenerateReference()
+	}
+
 	var id int
 	err := store.db.QueryRow(
-		`INSERT INTO products (title, description, price, category, condition, location, seller_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		`INSERT INTO products (reference, title, description, price, category, condition, location, seller_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id`,
-		p.Title, p.Description, p.Price, p.Category, p.Condition, p.Location, p.SellerID,
+		p.Reference, p.Title, p.Description, p.Price, p.Category, p.Condition, p.Location, p.SellerID,
 	).Scan(&id)
 	if err != nil {
 		return Product{}, fmt.Errorf("création du produit : %w", err)
@@ -37,7 +41,7 @@ func (store *Store) Create(p Product) (Product, error) {
 // List retourne tous les produits, du plus récent au plus ancien.
 func (store *Store) List() ([]Product, error) {
 	rows, err := store.db.Query(
-		`SELECT p.id, p.title, p.description, p.price, p.category, p.condition, p.location, p.seller_id, u.email, p.created_at
+		`SELECT p.id, p.reference, p.title, p.description, p.price, p.category, p.condition, p.location, p.seller_id, u.email, p.created_at
 		FROM products p
 		JOIN users u ON u.id = p.seller_id
 		ORDER BY p.created_at DESC, p.id DESC`,
@@ -51,7 +55,7 @@ func (store *Store) List() ([]Product, error) {
 	for rows.Next() {
 		var p Product
 		if err := rows.Scan(
-			&p.ID, &p.Title, &p.Description, &p.Price,
+			&p.ID, &p.Reference, &p.Title, &p.Description, &p.Price,
 			&p.Category, &p.Condition, &p.Location,
 			&p.SellerID, &p.SellerEmail, &p.CreatedAt,
 		); err != nil {
@@ -71,13 +75,13 @@ func (store *Store) List() ([]Product, error) {
 func (store *Store) FindByID(id int) (Product, error) {
 	var p Product
 	err := store.db.QueryRow(
-		`SELECT p.id, p.title, p.description, p.price, p.category, p.condition, p.location, p.seller_id, u.email, p.created_at
+		`SELECT p.id, p.reference, p.title, p.description, p.price, p.category, p.condition, p.location, p.seller_id, u.email, p.created_at
 		FROM products p
 		JOIN users u ON u.id = p.seller_id
 		WHERE p.id = $1`,
 		id,
 	).Scan(
-		&p.ID, &p.Title, &p.Description, &p.Price,
+		&p.ID, &p.Reference, &p.Title, &p.Description, &p.Price,
 		&p.Category, &p.Condition, &p.Location,
 		&p.SellerID, &p.SellerEmail, &p.CreatedAt,
 	)
