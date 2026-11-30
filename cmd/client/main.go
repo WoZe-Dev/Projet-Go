@@ -12,8 +12,9 @@ import (
 	"leboncoin/internal/ui"
 
 	// huh (Charmbracelet) affiche des formulaires dans le terminal.
-	"charm.land/huh/v2"
 	"leboncoin/internal/product"
+
+	"charm.land/huh/v2"
 
 	// lipgloss (Charmbracelet) met le texte en forme (couleurs).
 	"charm.land/lipgloss/v2"
@@ -89,7 +90,7 @@ func main() {
 		switch choice {
 		case "browse":
 			browseProducts(server, connectedEmail)
-			runProductsBrowser(api, connectedEmail)
+			runProductsBrowser(server, connectedEmail)
 		case "create_product":
 			createProduct(server)
 		case "login":
