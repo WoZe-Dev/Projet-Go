@@ -26,6 +26,21 @@ CREATE TABLE sessions (
     expires_at TIMESTAMPTZ NOT NULL
 );
 
+-- Annonces publiées par les utilisateurs sur la plateforme.
+CREATE TABLE products (
+    id SERIAL PRIMARY KEY,
+    -- Identifiant métier généré automatiquement (ex : PDT-7D2K8N)
+    reference TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    price NUMERIC(10, 2) NOT NULL CHECK (price >= 0),
+    category TEXT NOT NULL,
+    condition TEXT NOT NULL,
+    location TEXT NOT NULL,
+    seller_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Commandes des clients. Une commande est créée par un administrateur (statut "en attente")
 -- ou au paiement d'un panier (statut "payé").
 CREATE TABLE orders (
@@ -46,9 +61,9 @@ CREATE TABLE orders (
 CREATE TABLE order_items (
     id SERIAL PRIMARY KEY,
     order_id INTEGER NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
-    -- Produit d'origine. Pas de clé étrangère pour l'instant : elle sera ajoutée
-    -- (REFERENCES products (id) ON DELETE SET NULL) quand la table products sera dans main.
-    product_id INTEGER,
+    -- Produit d'origine. ON DELETE SET NULL : si le produit est supprimé, la ligne de commande reste
+    -- (avec sa référence, son titre et son prix copiés) et product_id devient vide.
+    product_id INTEGER REFERENCES products (id) ON DELETE SET NULL,
     product_reference TEXT NOT NULL,
     title TEXT NOT NULL,
     unit_price NUMERIC(10, 2) NOT NULL CHECK (unit_price >= 0),

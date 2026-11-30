@@ -16,6 +16,17 @@ services:
       timeout: 5s
       retries: 15
 
+  # Interface web pour consulter la base PostgreSQL : http://localhost:8081
+  adminer:
+    image: adminer
+    ports:
+      - "8081:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: database
+    depends_on:
+      database:
+        condition: service_healthy
+
   # Faux serveur d'emails : les emails envoyés sont visibles sur http://localhost:8026
   # (le port 8025 habituel de Mailpit est déjà pris par WSL sur ce PC)
   mailpit:
