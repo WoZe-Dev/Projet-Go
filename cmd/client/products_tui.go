@@ -6,6 +6,7 @@ import (
 
 	"leboncoin/internal/api"
 	"leboncoin/internal/client"
+	"leboncoin/internal/ui"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/list"
@@ -104,11 +105,11 @@ type productsModel struct {
 	apiClient      *client.Client
 	connectedEmail string
 
-	state   browserState
-	width   int
-	height  int
-	status  string
-	err     error
+	state  browserState
+	width  int
+	height int
+	status string
+	err    error
 
 	spinner  spinner.Model
 	list     list.Model
@@ -383,6 +384,6 @@ func (m productsModel) View() tea.View {
 func runProductsBrowser(apiClient *client.Client, connectedEmail string) {
 	program := tea.NewProgram(newProductsModel(apiClient, connectedEmail))
 	if _, err := program.Run(); err != nil {
-		showError(err)
+		ui.Error(err)
 	}
 }

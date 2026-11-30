@@ -9,13 +9,11 @@ import (
 
 	"leboncoin/internal/api"
 	"leboncoin/internal/client"
+	"leboncoin/internal/product"
 	"leboncoin/internal/ui"
 
 	// Hors cours : huh (Charmbracelet, imposé par le sujet) affiche des formulaires dans le terminal.
-	"leboncoin/internal/product"
-
 	"charm.land/huh/v2"
-
 	// Hors cours : lipgloss (Charmbracelet) met le texte en forme (couleurs).
 	"charm.land/lipgloss/v2"
 )
@@ -27,11 +25,10 @@ var (
 			BorderForeground(lipgloss.Color(leboncoinOrange)).
 			Padding(0, 2).
 			MarginBottom(1)
-	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))            // vert
-	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))             // rouge
-	mutedStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))             // gris
-	priceStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("10")) // prix en vert gras
-	cardStyle    = lipgloss.NewStyle().
+	errorStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))             // rouge
+	mutedStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))             // gris
+	priceStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("10")) // prix en vert gras
+	cardStyle  = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(lipgloss.Color(leboncoinOrange)).
 			Padding(1, 2).
@@ -60,7 +57,6 @@ func main() {
 	server := client.New(os.Getenv("SERVER_URL"))
 	connectedEmail := ""
 
-	ui.Logo("leboncoin")
 	lipgloss.Println(bannerStyle.Render(
 		logoStyle.Render("leboncoin") + "  " + mutedStyle.Render("plateforme d'annonces en ligne de commande"),
 	))
@@ -70,9 +66,9 @@ func main() {
 		var err error
 
 		if connectedEmail == "" {
-			choice, err = ui.Choose("Bienvenue sur leboncoin", visitorOptions)
+			choice, err = choose("Bienvenue sur leboncoin", visitorOptions)
 		} else {
-			choice, err = ui.Choose("Connecté en tant que "+connectedEmail, memberOptions)
+			choice, err = choose("Connecté en tant que "+connectedEmail, memberOptions)
 		}
 
 		if err != nil {
@@ -89,7 +85,6 @@ func main() {
 
 		switch choice {
 		case "browse":
-			browseProducts(server, connectedEmail)
 			runProductsBrowser(server, connectedEmail)
 		case "create_product":
 			createProduct(server)
@@ -260,59 +255,6 @@ func logout(server *client.Client) {
 	}
 
 	ui.Success(message)
-	showSuccess(message)
-}
-
-// browseProducts affiche la liste des annonces puis la fiche produit sélectionnée.
-func browseProducts(apiClient *client.Client, connectedEmail string) {
-	products, err := apiClient.ListProducts()
-	if err != nil {
-		showError(err)
-		return
-	}
-
-	if len(products) == 0 {
-		lipgloss.Println(mutedStyle.Render("Aucune annonce pour le moment."))
-		return
-	}
-
-	options := make([]huh.Option[int], 0, len(products)+1)
-	for _, p := range products {
-		label := fmt.Sprintf("[%s] %s — %s (%s)", p.Reference, p.Title, formatPrice(p.Price), p.Location)
-		options = append(options, huh.NewOption(label, p.ID))
-	}
-	options = append(options, huh.NewOption("← Retour", 0))
-
-	var selectedID int
-	err = huh.NewForm(huh.NewGroup(
-		huh.NewSelect[int]().Title("Annonces disponibles").Options(options...).Value(&selectedID),
-	)).Run()
-	if err != nil || selectedID == 0 {
-		return
-	}
-
-	p, err := apiClient.GetProduct(selectedID)
-	if err != nil {
-		showError(err)
-		return
-	}
-
-	showProductCard(p)
-
-	if connectedEmail != "" && strings.EqualFold(connectedEmail, p.SellerEmail) {
-		action, err := ui.Choose("Actions sur votre annonce", []huh.Option[string]{
-			huh.NewOption("← Retour", "back"),
-			huh.NewOption("Supprimer cette annonce", "delete"),
-		})
-		if err == nil && action == "delete" {
-			message, err := apiClient.DeleteProduct(p.ID)
-			if err != nil {
-				showError(err)
-				return
-			}
-			showSuccess(message)
-		}
-	}
 }
 
 // createProduct affiche un formulaire pour déposer une nouvelle annonce puis montre la fiche créée.
@@ -359,7 +301,7 @@ func createProduct(apiClient *client.Client) {
 
 	price, err := parsePrice(priceInput)
 	if err != nil {
-		showError(err)
+		ui.Error(err)
 		return
 	}
 
@@ -372,11 +314,11 @@ func createProduct(apiClient *client.Client) {
 		Location:    location,
 	})
 	if err != nil {
-		showError(err)
+		ui.Error(err)
 		return
 	}
 
-	showSuccess("Annonce publiée")
+	ui.Success("Annonce publiée")
 	showProductCard(created)
 }
 
@@ -411,14 +353,4 @@ func parsePrice(input string) (float64, error) {
 	}
 
 	return price, nil
-}
-
-// showSuccess affiche un message en vert.
-func showSuccess(message string) {
-	lipgloss.Println(successStyle.Render("✔ " + message))
-}
-
-// showError affiche une erreur en rouge.
-func showError(err error) {
-	lipgloss.Println(errorStyle.Render("✘ " + err.Error()))
 }
