@@ -9,9 +9,10 @@ import (
 )
 
 var (
-	ErrEmailTaken   = errors.New("email déjà utilisé")
-	ErrUserNotFound = errors.New("utilisateur introuvable")
-	ErrInvalidCode  = errors.New("code invalide")
+	ErrEmailTaken     = errors.New("email déjà utilisé")
+	ErrUserNotFound   = errors.New("utilisateur introuvable")
+	ErrInvalidCode    = errors.New("code invalide")
+	ErrInvalidSession = errors.New("session invalide ou expirée")
 )
 
 // User est un utilisateur enregistré en base.
@@ -127,6 +128,28 @@ func (store *Store) DeleteSession(token string) error {
 	}
 
 	return nil
+}
+
+// FindUserIDByToken retourne l'identifiant de l'utilisateur associé à un token de session valide.
+func (store *Store) FindUserIDByToken(token string) (int, error) {
+	if token == "" {
+		return 0, ErrInvalidSession
+	}
+
+	var userID int
+	err := store.db.QueryRow(
+		`SELECT user_id FROM sessions WHERE token = $1 AND expires_at > NOW()`,
+		token,
+	).Scan(&userID)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrInvalidSession
+	}
+	if err != nil {
+		return 0, fmt.Errorf("vérification de la session : %w", err)
+	}
+
+	return userID, nil
 }
 
 // SetResetCode enregistre un code de réinitialisation valable 15 minutes.

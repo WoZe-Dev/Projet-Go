@@ -116,6 +116,38 @@ func (client *Client) DeleteUser(id int) (string, error) {
 	return response.Message, err
 }
 
+// ListProducts récupère la liste de toutes les annonces.
+func (client *Client) ListProducts() ([]api.Product, error) {
+	var products []api.Product
+	err := client.send(http.MethodGet, "/api/products", nil, &products)
+
+	return products, err
+}
+
+// GetProduct récupère la fiche détaillée d'un produit.
+func (client *Client) GetProduct(id int) (api.Product, error) {
+	var product api.Product
+	err := client.send(http.MethodGet, fmt.Sprintf("/api/products/%d", id), nil, &product)
+
+	return product, err
+}
+
+// CreateProduct dépose une nouvelle annonce (nécessite d'être connecté).
+func (client *Client) CreateProduct(request api.CreateProductRequest) (api.Product, error) {
+	var product api.Product
+	err := client.send(http.MethodPost, "/api/products", request, &product)
+
+	return product, err
+}
+
+// DeleteProduct supprime une annonce appartenant à l'utilisateur connecté.
+func (client *Client) DeleteProduct(id int) (string, error) {
+	var response api.MessageResponse
+	err := client.send(http.MethodDelete, fmt.Sprintf("/api/products/%d", id), nil, &response)
+
+	return response.Message, err
+}
+
 // ConfirmUser confirme un compte à la place de l'utilisateur (administrateurs uniquement).
 func (client *Client) ConfirmUser(id int) (string, error) {
 	var response api.MessageResponse
@@ -145,7 +177,9 @@ func (client *Client) send(method, path string, data any, result any) error {
 		return fmt.Errorf("préparation de la requête : %w", err)
 	}
 
-	request.Header.Set("Content-Type", "application/json")
+	if data != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
 	if client.token != "" {
 		request.Header.Set("Authorization", "Bearer "+client.token)
 	}
@@ -165,8 +199,10 @@ func (client *Client) send(method, path string, data any, result any) error {
 		return errors.New(message.Message)
 	}
 
-	if err := json.NewDecoder(response.Body).Decode(result); err != nil {
-		return fmt.Errorf("lecture de la réponse : %w", err)
+	if result != nil {
+		if err := json.NewDecoder(response.Body).Decode(result); err != nil {
+			return fmt.Errorf("lecture de la réponse : %w", err)
+		}
 	}
 
 	return nil
