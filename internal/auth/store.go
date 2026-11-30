@@ -20,6 +20,7 @@ type User struct {
 	Email        string
 	PasswordHash string
 	Confirmed    bool
+	Role         string // api.RoleClient ou api.RoleAdmin
 }
 
 // Store regroupe les requêtes SQL de l'authentification.
@@ -70,15 +71,36 @@ func (store *Store) FindUserByEmail(email string) (User, error) {
 	var user User
 
 	err := store.db.QueryRow(
-		`SELECT id, email, password_hash, confirmed FROM users WHERE email = $1`,
+		`SELECT id, email, password_hash, confirmed, role FROM users WHERE email = $1`,
 		email,
-	).Scan(&user.ID, &user.Email, &user.PasswordHash, &user.Confirmed)
+	).Scan(&user.ID, &user.Email, &user.PasswordHash, &user.Confirmed, &user.Role)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrUserNotFound
 	}
 	if err != nil {
 		return User{}, fmt.Errorf("recherche de l'utilisateur : %w", err)
+	}
+
+	return user, nil
+}
+
+// FindUserByToken retourne l'utilisateur connecté avec ce token de session, si la session n'a pas expiré.
+func (store *Store) FindUserByToken(token string) (User, error) {
+	var user User
+
+	err := store.db.QueryRow(
+		`SELECT users.id, users.email, users.role
+		FROM sessions JOIN users ON users.id = sessions.user_id
+		WHERE sessions.token = $1 AND sessions.expires_at > NOW()`,
+		token,
+	).Scan(&user.ID, &user.Email, &user.Role)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, ErrUserNotFound
+	}
+	if err != nil {
+		return User{}, fmt.Errorf("recherche de la session : %w", err)
 	}
 
 	return user, nil
