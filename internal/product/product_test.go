@@ -1,10 +1,16 @@
 package product
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestNewAndValidate(t *testing.T) {
 	p := New("  Vélo de ville  ", "  Bon vélo peu servi ", 125.456, "Loisirs", "Très bon état", "Lyon", 1)
 
+	if !strings.HasPrefix(p.Reference, "PDT-") || len(p.Reference) != 10 {
+		t.Fatalf("référence métier invalide : %q", p.Reference)
+	}
 	if p.Title != "Vélo de ville" {
 		t.Fatalf("titre inattendu : %q", p.Title)
 	}
