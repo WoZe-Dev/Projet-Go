@@ -12,9 +12,21 @@ Projet Go : une plateforme d'achat sur le thème de leboncoin.
    ```bash
    docker compose run --rm client
    ```
-3. Lire les emails envoyés (codes de confirmation et de réinitialisation) : http://localhost:8026
+3. Lancer l'application d'administration :
+   ```bash
+   docker compose run --rm admin
+   ```
+   Compte administrateur : `admin@admin.fr` / `admin1234`
+4. Lire les emails envoyés (codes de confirmation et de réinitialisation) : http://localhost:8026
 
 | Action | Commande |
 |--------|----------|
 | Arrêter le projet | `docker compose down` |
 | Arrêter et vider la base | `docker compose down -v` |
+
+La base est créée par `database/init.sql` au premier démarrage. Après une mise à jour de ce fichier, il faut vider la base avec `docker compose down -v`.
+
+## Fonctionnalités
+
+- **Authentification** : inscription, confirmation par code reçu par email, connexion, déconnexion, mot de passe oublié
+- **Gestion des utilisateurs** (administrateur) : liste des comptes, création, modification (email, rôle, mot de passe), suppression et confirmation d'un compte

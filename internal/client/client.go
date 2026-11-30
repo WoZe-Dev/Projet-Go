@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -32,7 +33,7 @@ func New(baseURL string) *Client {
 // Register crée un compte et retourne le message du serveur.
 func (client *Client) Register(email, password string) (string, error) {
 	var response api.MessageResponse
-	err := client.post("/api/auth/register", api.Credentials{Email: email, Password: password}, &response)
+	err := client.send(http.MethodPost, "/api/auth/register", api.Credentials{Email: email, Password: password}, &response)
 
 	return response.Message, err
 }
@@ -40,27 +41,27 @@ func (client *Client) Register(email, password string) (string, error) {
 // Confirm confirme l'inscription avec le code reçu par email.
 func (client *Client) Confirm(email, code string) (string, error) {
 	var response api.MessageResponse
-	err := client.post("/api/auth/confirm", api.ConfirmRequest{Email: email, Code: code}, &response)
+	err := client.send(http.MethodPost, "/api/auth/confirm", api.ConfirmRequest{Email: email, Code: code}, &response)
 
 	return response.Message, err
 }
 
-// Login connecte l'utilisateur et garde le token de session.
-func (client *Client) Login(email, password string) error {
+// Login connecte l'utilisateur, garde le token de session et retourne son rôle (api.RoleClient ou api.RoleAdmin).
+func (client *Client) Login(email, password string) (string, error) {
 	var response api.LoginResponse
-	if err := client.post("/api/auth/login", api.Credentials{Email: email, Password: password}, &response); err != nil {
-		return err
+	if err := client.send(http.MethodPost, "/api/auth/login", api.Credentials{Email: email, Password: password}, &response); err != nil {
+		return "", err
 	}
 
 	client.token = response.Token
 
-	return nil
+	return response.Role, nil
 }
 
 // Logout supprime la session sur le serveur et oublie le token.
 func (client *Client) Logout() (string, error) {
 	var response api.MessageResponse
-	err := client.post("/api/auth/logout", nil, &response)
+	err := client.send(http.MethodPost, "/api/auth/logout", nil, &response)
 	client.token = ""
 
 	return response.Message, err
@@ -69,7 +70,7 @@ func (client *Client) Logout() (string, error) {
 // ForgotPassword demande l'envoi d'un code de réinitialisation par email.
 func (client *Client) ForgotPassword(email string) (string, error) {
 	var response api.MessageResponse
-	err := client.post("/api/auth/forgot-password", api.ForgotPasswordRequest{Email: email}, &response)
+	err := client.send(http.MethodPost, "/api/auth/forgot-password", api.ForgotPasswordRequest{Email: email}, &response)
 
 	return response.Message, err
 }
@@ -78,22 +79,68 @@ func (client *Client) ForgotPassword(email string) (string, error) {
 func (client *Client) ResetPassword(email, code, newPassword string) (string, error) {
 	var response api.MessageResponse
 	request := api.ResetPasswordRequest{Email: email, Code: code, NewPassword: newPassword}
-	err := client.post("/api/auth/reset-password", request, &response)
+	err := client.send(http.MethodPost, "/api/auth/reset-password", request, &response)
 
 	return response.Message, err
 }
 
-// post envoie data en JSON au chemin path, puis lit la réponse JSON dans result.
+// ListUsers retourne tous les utilisateurs (administrateurs uniquement).
+func (client *Client) ListUsers() ([]api.User, error) {
+	var users []api.User
+	err := client.send(http.MethodGet, "/api/admin/users", nil, &users)
+
+	return users, err
+}
+
+// CreateUser crée un compte déjà confirmé (administrateurs uniquement).
+func (client *Client) CreateUser(request api.CreateUserRequest) (api.User, error) {
+	var user api.User
+	err := client.send(http.MethodPost, "/api/admin/users", request, &user)
+
+	return user, err
+}
+
+// UpdateUser modifie un compte (administrateurs uniquement).
+func (client *Client) UpdateUser(id int, request api.UpdateUserRequest) (api.User, error) {
+	var user api.User
+	err := client.send(http.MethodPut, fmt.Sprintf("/api/admin/users/%d", id), request, &user)
+
+	return user, err
+}
+
+// DeleteUser supprime un compte (administrateurs uniquement) et retourne le message du serveur.
+func (client *Client) DeleteUser(id int) (string, error) {
+	var response api.MessageResponse
+	err := client.send(http.MethodDelete, fmt.Sprintf("/api/admin/users/%d", id), nil, &response)
+
+	return response.Message, err
+}
+
+// ConfirmUser confirme un compte à la place de l'utilisateur (administrateurs uniquement).
+func (client *Client) ConfirmUser(id int) (string, error) {
+	var response api.MessageResponse
+	err := client.send(http.MethodPost, fmt.Sprintf("/api/admin/users/%d/confirm", id), nil, &response)
+
+	return response.Message, err
+}
+
+// send envoie une requête HTTP (GET, POST, PUT ou DELETE) au chemin path, avec data en JSON s'il n'est pas nil,
+// puis lit la réponse JSON dans result.
 // Si le serveur répond avec un code d'erreur (400 et plus), son message devient l'erreur retournée.
-func (client *Client) post(path string, data any, result any) error {
-	// Hors cours : json.Marshal transforme une valeur Go en JSON (comme json.NewEncoder, mais en mémoire).
-	body, err := json.Marshal(data)
-	if err != nil {
-		return fmt.Errorf("préparation de la requête : %w", err)
+func (client *Client) send(method, path string, data any, result any) error {
+	// body reste nil (pas de corps) quand il n'y a rien à envoyer, par exemple pour un GET
+	var body io.Reader
+	if data != nil {
+		// Hors cours : json.Marshal transforme une valeur Go en JSON (comme json.NewEncoder, mais en mémoire).
+		encoded, err := json.Marshal(data)
+		if err != nil {
+			return fmt.Errorf("préparation de la requête : %w", err)
+		}
+		body = bytes.NewReader(encoded)
 	}
 
-	// Hors cours : http.NewRequest prépare une requête pour pouvoir ajouter des headers.
-	request, err := http.NewRequest(http.MethodPost, client.baseURL+path, bytes.NewReader(body))
+	// Hors cours : http.NewRequest prépare une requête pour pouvoir choisir la méthode et ajouter des headers.
+	request, err := http.NewRequest(method, client.baseURL+path, body)
 	if err != nil {
 		return fmt.Errorf("préparation de la requête : %w", err)
 	}

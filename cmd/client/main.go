@@ -5,17 +5,10 @@ import (
 	"os"
 
 	"leboncoin/internal/client"
+	"leboncoin/internal/ui"
 
 	// Hors cours : huh (Charmbracelet, imposé par le sujet) affiche des formulaires dans le terminal.
 	"charm.land/huh/v2"
-	// Hors cours : lipgloss (Charmbracelet) met le texte en forme (couleurs).
-	"charm.land/lipgloss/v2"
-)
-
-var (
-	logoStyle    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#EC5A13")) // orange leboncoin
-	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))                 // vert
-	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))                  // rouge
 )
 
 // Hors cours : huh.Option[string] utilise les generics : [string] est le type de la valeur choisie.
@@ -34,25 +27,25 @@ var (
 )
 
 func main() {
-	api := client.New(os.Getenv("SERVER_URL"))
+	server := client.New(os.Getenv("SERVER_URL"))
 	connectedEmail := ""
 
-	lipgloss.Println(logoStyle.Render("leboncoin"))
+	ui.Logo("leboncoin")
 
 	for {
 		var choice string
 		var err error
 
 		if connectedEmail == "" {
-			choice, err = choose("Bienvenue sur leboncoin", visitorOptions)
+			choice, err = ui.Choose("Bienvenue sur leboncoin", visitorOptions)
 		} else {
-			choice, err = choose("Connecté en tant que "+connectedEmail, memberOptions)
+			choice, err = ui.Choose("Connecté en tant que "+connectedEmail, memberOptions)
 		}
 
 		if err != nil {
 			// Ctrl+C n'est pas une vraie erreur : on quitte simplement
 			if !errors.Is(err, huh.ErrUserAborted) {
-				showError(err)
+				ui.Error(err)
 			}
 			return
 		}
@@ -63,33 +56,22 @@ func main() {
 
 		switch choice {
 		case "login":
-			connectedEmail = login(api)
+			connectedEmail = login(server)
 		case "register":
-			register(api)
+			register(server)
 		case "confirm":
-			confirm(api, "")
+			confirm(server, "")
 		case "forgot":
-			forgotPassword(api)
+			forgotPassword(server)
 		case "logout":
-			logout(api)
+			logout(server)
 			connectedEmail = ""
 		}
 	}
 }
 
-// choose affiche un menu et retourne la valeur de l'option choisie.
-func choose(title string, options []huh.Option[string]) (string, error) {
-	var choice string
-
-	err := huh.NewForm(huh.NewGroup(
-		huh.NewSelect[string]().Title(title).Options(options...).Value(&choice),
-	)).Run()
-
-	return choice, err
-}
-
 // login demande l'email et le mot de passe. Retourne l'email si la connexion réussit, "" sinon.
-func login(api *client.Client) string {
+func login(server *client.Client) string {
 	var email, password string
 
 	err := huh.NewForm(huh.NewGroup(
@@ -100,18 +82,18 @@ func login(api *client.Client) string {
 		return ""
 	}
 
-	if err := api.Login(email, password); err != nil {
-		showError(err)
+	if _, err := server.Login(email, password); err != nil {
+		ui.Error(err)
 		return ""
 	}
 
-	showSuccess("Connexion réussie")
+	ui.Success("Connexion réussie")
 
 	return email
 }
 
 // register crée un compte puis enchaîne sur la saisie du code de confirmation.
-func register(api *client.Client) {
+func register(server *client.Client) {
 	var email, password string
 
 	err := huh.NewForm(huh.NewGroup(
@@ -122,18 +104,18 @@ func register(api *client.Client) {
 		return
 	}
 
-	message, err := api.Register(email, password)
+	message, err := server.Register(email, password)
 	if err != nil {
-		showError(err)
+		ui.Error(err)
 		return
 	}
 
-	showSuccess(message)
-	confirm(api, email)
+	ui.Success(message)
+	confirm(server, email)
 }
 
 // confirm demande le code reçu par email. L'email est pré-rempli s'il est déjà connu.
-func confirm(api *client.Client, email string) {
+func confirm(server *client.Client, email string) {
 	var code string
 
 	err := huh.NewForm(huh.NewGroup(
@@ -144,17 +126,17 @@ func confirm(api *client.Client, email string) {
 		return
 	}
 
-	message, err := api.Confirm(email, code)
+	message, err := server.Confirm(email, code)
 	if err != nil {
-		showError(err)
+		ui.Error(err)
 		return
 	}
 
-	showSuccess(message)
+	ui.Success(message)
 }
 
 // forgotPassword demande l'envoi d'un code par email puis enchaîne sur le nouveau mot de passe.
-func forgotPassword(api *client.Client) {
+func forgotPassword(server *client.Client) {
 	var email string
 
 	err := huh.NewForm(huh.NewGroup(
@@ -164,18 +146,18 @@ func forgotPassword(api *client.Client) {
 		return
 	}
 
-	message, err := api.ForgotPassword(email)
+	message, err := server.ForgotPassword(email)
 	if err != nil {
-		showError(err)
+		ui.Error(err)
 		return
 	}
 
-	showSuccess(message)
-	resetPassword(api, email)
+	ui.Success(message)
+	resetPassword(server, email)
 }
 
 // resetPassword change le mot de passe avec le code reçu par email.
-func resetPassword(api *client.Client, email string) {
+func resetPassword(server *client.Client, email string) {
 	var code, password string
 
 	err := huh.NewForm(huh.NewGroup(
@@ -187,32 +169,22 @@ func resetPassword(api *client.Client, email string) {
 		return
 	}
 
-	message, err := api.ResetPassword(email, code, password)
+	message, err := server.ResetPassword(email, code, password)
 	if err != nil {
-		showError(err)
+		ui.Error(err)
 		return
 	}
 
-	showSuccess(message)
+	ui.Success(message)
 }
 
 // logout ferme la session sur le serveur.
-func logout(api *client.Client) {
-	message, err := api.Logout()
+func logout(server *client.Client) {
+	message, err := server.Logout()
 	if err != nil {
-		showError(err)
+		ui.Error(err)
 		return
 	}
 
-	showSuccess(message)
-}
-
-// showSuccess affiche un message en vert.
-func showSuccess(message string) {
-	lipgloss.Println(successStyle.Render("✔ " + message))
-}
-
-// showError affiche une erreur en rouge.
-func showError(err error) {
-	lipgloss.Println(errorStyle.Render("✘ " + err.Error()))
+	ui.Success(message)
 }

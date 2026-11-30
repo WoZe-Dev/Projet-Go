@@ -66,6 +66,25 @@ services:
     depends_on:
       - server
 
+  # Application d'administration (terminal). Lancement : docker compose run --rm admin
+  admin:
+    build: .
+    user: go
+    working_dir: /home/go
+    command: go run ./cmd/admin
+    tty: true
+    stdin_open: true
+    profiles: ["admin"]
+    volumes:
+      - .:/home/go
+      - go:/go
+    environment:
+      GOCACHE: /go/cache
+      XDG_CONFIG_HOME: /go/config
+      SERVER_URL: http://server:8080
+    depends_on:
+      - server
+
 volumes:
   database:
   # Cache et réglages Go partagés (modules téléchargés, compilation) pour ne pas tout refaire à chaque lancement
