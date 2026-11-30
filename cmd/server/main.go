@@ -9,6 +9,7 @@ import (
 
 	"leboncoin/internal/auth"
 	"leboncoin/internal/mail"
+	"leboncoin/internal/order"
 
 	// Hors cours : driver PostgreSQL pour database/sql.
 	// Import anonyme (module 8) : on veut seulement son effet de bord, qui enregistre le driver "postgres".
@@ -34,7 +35,12 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	auth.NewHandler(auth.NewStore(db), mailer).Routes(mux)
+
+	authHandler := auth.NewHandler(auth.NewStore(db), mailer)
+	authHandler.Routes(mux)
+
+	// Les commandes utilisent les middlewares de authHandler pour protéger leurs routes
+	order.NewHandler(order.NewStore(db), authHandler).Routes(mux)
 
 	server := &http.Server{
 		Addr:         ":8080",
