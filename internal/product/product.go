@@ -1,0 +1,110 @@
+// Package product gère les annonces (produits) de la plateforme.
+package product
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"strings"
+	"time"
+
+	"leboncoin/internal/api"
+)
+
+// Catégories et états disponibles pour une annonce.
+var (
+	Categories = []string{
+		"Multimédia",
+		"Maison",
+		"Véhicules",
+		"Mode",
+		"Loisirs",
+		"Immobilier",
+		"Autre",
+	}
+
+	Conditions = []string{
+		"Neuf",
+		"Très bon état",
+		"Bon état",
+		"État satisfaisant",
+	}
+)
+
+// Product représente un produit (une annonce) mis en vente sur leboncoin.
+type Product struct {
+	ID          int
+	Title       string
+	Description string
+	Price       float64
+	Category    string
+	Condition   string
+	Location    string
+	SellerID    int
+	SellerEmail string
+	CreatedAt   time.Time
+}
+
+// New crée un Product nettoyé (espaces supprimés autour des champs texte).
+func New(title, description string, price float64, category, condition, location string, sellerID int) Product {
+	return Product{
+		Title:       strings.TrimSpace(title),
+		Description: strings.TrimSpace(description),
+		Price:       math.Round(price*100) / 100,
+		Category:    strings.TrimSpace(category),
+		Condition:   strings.TrimSpace(condition),
+		Location:    strings.TrimSpace(location),
+		SellerID:    sellerID,
+	}
+}
+
+// Validate vérifie que les champs obligatoires du produit sont valides.
+func (p Product) Validate() error {
+	if p.Title == "" {
+		return errors.New("le titre est obligatoire")
+	}
+	if len(p.Title) > 120 {
+		return errors.New("le titre ne doit pas dépasser 120 caractères")
+	}
+	if p.Description == "" {
+		return errors.New("la description est obligatoire")
+	}
+	if math.IsNaN(p.Price) || math.IsInf(p.Price, 0) || p.Price < 0 {
+		return errors.New("le prix doit être un nombre positif ou nul")
+	}
+	if p.Category == "" {
+		return errors.New("la catégorie est obligatoire")
+	}
+	if p.Condition == "" {
+		return errors.New("l'état du produit est obligatoire")
+	}
+	if p.Location == "" {
+		return errors.New("la localisation est obligatoire")
+	}
+
+	return nil
+}
+
+// FormattedPrice retourne le prix formaté pour l'affichage (ex: "45.00 €" ou "Gratuit").
+func (p Product) FormattedPrice() string {
+	if p.Price == 0 {
+		return "Gratuit"
+	}
+
+	return fmt.Sprintf("%.2f €", p.Price)
+}
+
+// ToAPI convertit le Product en structure JSON pour les réponses HTTP.
+func (p Product) ToAPI() api.Product {
+	return api.Product{
+		ID:          p.ID,
+		Title:       p.Title,
+		Description: p.Description,
+		Price:       p.Price,
+		Category:    p.Category,
+		Condition:   p.Condition,
+		Location:    p.Location,
+		SellerEmail: p.SellerEmail,
+		CreatedAt:   p.CreatedAt,
+	}
+}

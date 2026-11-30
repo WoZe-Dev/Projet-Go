@@ -25,3 +25,16 @@ CREATE TABLE sessions (
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     expires_at TIMESTAMPTZ NOT NULL
 );
+
+-- Annonces publiées par les utilisateurs sur la plateforme.
+CREATE TABLE products (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    price NUMERIC(10, 2) NOT NULL CHECK (price >= 0),
+    category TEXT NOT NULL,
+    condition TEXT NOT NULL,
+    location TEXT NOT NULL,
+    seller_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
