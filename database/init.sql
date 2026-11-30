@@ -3,6 +3,8 @@ CREATE TABLE users (
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     confirmed BOOLEAN NOT NULL DEFAULT FALSE,
+    -- 'client' pour les clients, 'admin' pour les administrateurs
+    role TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'admin')),
     -- Code envoyé par email à l'inscription, vidé une fois le compte confirmé
     confirmation_code TEXT UNIQUE,
     -- Code envoyé par email pour réinitialiser le mot de passe
@@ -10,6 +12,11 @@ CREATE TABLE users (
     reset_code_expires_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Compte administrateur créé au premier démarrage.
+-- Email : admin@admin.fr / mot de passe : admin1234 (hash bcrypt ci-dessous)
+INSERT INTO users (email, password_hash, confirmed, role)
+VALUES ('admin@admin.fr', '$2a$10$23jR82YjLisT4oGG/rKStupUR6n7ovwywN7Oux5YAo3wKn03.y41O', TRUE, 'admin');
 
 -- Une session est créée à chaque connexion. Le client envoie le token
 -- dans le header Authorization pour prouver qu'il est connecté.
