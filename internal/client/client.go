@@ -156,7 +156,41 @@ func (client *Client) ConfirmUser(id int) (string, error) {
 	return response.Message, err
 }
 
-// send envoie une requête HTTP (GET, POST, PUT ou DELETE) au chemin path, avec data en JSON s'il n'est pas nil,
+// ListMyOrders retourne les commandes de l'utilisateur connecté, les plus récentes d'abord.
+func (client *Client) ListMyOrders() ([]api.Order, error) {
+	var orders []api.Order
+	err := client.send(http.MethodGet, "/api/orders", nil, &orders)
+
+	return orders, err
+}
+
+// ListAllOrders retourne les commandes de tous les clients (administrateurs uniquement).
+func (client *Client) ListAllOrders() ([]api.Order, error) {
+	var orders []api.Order
+	err := client.send(http.MethodGet, "/api/admin/orders", nil, &orders)
+
+	return orders, err
+}
+
+// CreateOrder crée une commande pour le compte d'un client (administrateurs uniquement).
+func (client *Client) CreateOrder(request api.CreateOrderRequest) (api.Order, error) {
+	var order api.Order
+	err := client.send(http.MethodPost, "/api/admin/orders", request, &order)
+
+	return order, err
+}
+
+// UpdateOrderStatus change le statut d'une commande (administrateurs uniquement).
+// reason est obligatoire pour annuler la commande, ignorée sinon.
+func (client *Client) UpdateOrderStatus(reference, status, reason string) (api.Order, error) {
+	var order api.Order
+	request := api.UpdateOrderStatusRequest{Status: status, Reason: reason}
+	err := client.send(http.MethodPatch, "/api/admin/orders/"+reference+"/status", request, &order)
+
+	return order, err
+}
+
+// send envoie une requête HTTP (GET, POST, PUT, PATCH ou DELETE) au chemin path, avec data en JSON s'il n'est pas nil,
 // puis lit la réponse JSON dans result.
 // Si le serveur répond avec un code d'erreur (400 et plus), son message devient l'erreur retournée.
 func (client *Client) send(method, path string, data any, result any) error {

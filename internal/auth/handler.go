@@ -51,12 +51,15 @@ func (handler *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/users/{id}/confirm", handler.RequireAdmin(handler.confirmUser))
 }
 
+// UserHandlerFunc est une route réservée aux utilisateurs connectés : elle reçoit en plus l'utilisateur connecté.
+type UserHandlerFunc func(w http.ResponseWriter, r *http.Request, user User)
+
 // AdminHandlerFunc est une route réservée aux administrateurs : elle reçoit en plus l'administrateur connecté.
 type AdminHandlerFunc func(w http.ResponseWriter, r *http.Request, admin User)
 
-// RequireAdmin protège une route : seul un administrateur connecté peut l'appeler.
+// RequireUser protège une route : seul un utilisateur connecté (client ou administrateur) peut l'appeler.
 // C'est un middleware : une closure (module 3) qui vérifie la session avant d'appeler next.
-func (handler *Handler) RequireAdmin(next AdminHandlerFunc) http.HandlerFunc {
+func (handler *Handler) RequireUser(next UserHandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, err := handler.store.FindUserByToken(web.BearerToken(r))
 		if errors.Is(err, ErrUserNotFound) {
@@ -68,13 +71,21 @@ func (handler *Handler) RequireAdmin(next AdminHandlerFunc) http.HandlerFunc {
 			return
 		}
 
+		next(w, r, user)
+	}
+}
+
+// RequireAdmin protège une route : seul un administrateur connecté peut l'appeler.
+// Il réutilise RequireUser pour vérifier la session, puis vérifie le rôle.
+func (handler *Handler) RequireAdmin(next AdminHandlerFunc) http.HandlerFunc {
+	return handler.RequireUser(func(w http.ResponseWriter, r *http.Request, user User) {
 		if user.Role != api.RoleAdmin {
 			web.WriteMessage(w, http.StatusForbidden, "Action réservée aux administrateurs")
 			return
 		}
 
 		next(w, r, user)
-	}
+	})
 }
 
 // register crée un compte non confirmé et envoie le code de confirmation par email.
