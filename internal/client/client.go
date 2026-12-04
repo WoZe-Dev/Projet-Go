@@ -190,6 +190,23 @@ func (client *Client) UpdateOrderStatus(reference, status, reason string) (api.O
 	return order, err
 }
 
+// Pay paie des produits (le contenu du panier) par carte bancaire.
+// Le serveur crée alors une commande au statut "payé".
+func (client *Client) Pay(request api.PaymentRequest) (api.Order, error) {
+	var order api.Order
+	err := client.send(http.MethodPost, "/api/payments", request, &order)
+
+	return order, err
+}
+
+// PayOrder paie par carte bancaire une commande "en attente" de l'utilisateur connecté.
+func (client *Client) PayOrder(reference string, card api.Card) (api.Order, error) {
+	var order api.Order
+	err := client.send(http.MethodPost, "/api/orders/"+reference+"/payment", api.PayOrderRequest{Card: card}, &order)
+
+	return order, err
+}
+
 // send envoie une requête HTTP (GET, POST, PUT, PATCH ou DELETE) au chemin path, avec data en JSON s'il n'est pas nil,
 // puis lit la réponse JSON dans result.
 // Si le serveur répond avec un code d'erreur (400 et plus), son message devient l'erreur retournée.

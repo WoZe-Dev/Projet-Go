@@ -98,7 +98,7 @@ func (handler *Handler) create(w http.ResponseWriter, r *http.Request, _ auth.Us
 		return
 	}
 
-	lines, err := normalizeLines(request.Lines)
+	lines, err := NormalizeLines(request.Lines)
 	if err != nil {
 		web.WriteMessage(w, http.StatusBadRequest, err.Error())
 		return

@@ -18,12 +18,13 @@ type ordersLoadedMsg struct {
 }
 
 // ordersModel est l'onglet "Mes commandes" : le tableau des commandes de l'utilisateur,
-// puis le détail d'une commande (avancement et produits).
+// puis le détail d'une commande (avancement et produits). Une commande "en attente" peut être payée.
 type ordersModel struct {
 	server *client.Client
 
 	state         browserState
 	table         ui.OrderTable
+	dialog        *ui.Dialog // fenêtre de paiement, nil quand elle est fermée
 	err           error
 	spinner       spinner.Model
 	width, height int
@@ -52,10 +53,25 @@ func (m *ordersModel) Init() tea.Cmd {
 }
 
 func (m *ordersModel) Update(msg tea.Msg) tea.Cmd {
-	switch msg := msg.(type) {
-	case tea.WindowSizeMsg:
-		m.width, m.height = msg.Width, msg.Height
+	if size, ok := msg.(tea.WindowSizeMsg); ok {
+		m.width, m.height = size.Width, size.Height
+	}
 
+	// Pendant le paiement, la fenêtre reçoit tout. Quand le serveur a répondu,
+	// la réponse est envoyée à l'application et les commandes sont rechargées (le statut a changé).
+	if m.dialog != nil {
+		cmd, done := m.dialog.Update(msg)
+		if !done {
+			return cmd
+		}
+		m.dialog = nil
+		if cmd == nil {
+			return nil
+		}
+		return tea.Batch(cmd, m.Init())
+	}
+
+	switch msg := msg.(type) {
 	case ordersLoadedMsg:
 		m.err = msg.err
 		m.table.Orders = msg.orders
@@ -71,6 +87,10 @@ func (m *ordersModel) Update(msg tea.Msg) tea.Cmd {
 		}
 
 	case tea.KeyPressMsg:
+		if msg.String() == "p" {
+			return m.pay()
+		}
+
 		if m.state == stateDetail {
 			if msg.String() == "esc" || msg.String() == "backspace" {
 				m.state = stateList
@@ -95,14 +115,50 @@ func (m *ordersModel) Update(msg tea.Msg) tea.Cmd {
 	return nil
 }
 
+// pay ouvre la fenêtre de paiement pour la commande choisie, si elle est en attente de paiement.
+func (m *ordersModel) pay() tea.Cmd {
+	if !m.canPay() {
+		return nil
+	}
+
+	order, _ := m.table.Selected()
+	server := m.server
+	m.dialog = paymentDialog(order.Total, func(c api.Card) (api.Order, error) {
+		return server.PayOrder(order.Reference, c)
+	})
+
+	return m.dialog.Init()
+}
+
+// canPay indique si la commande choisie peut être payée : seule une commande "en attente" se paie.
+func (m *ordersModel) canPay() bool {
+	order, ok := m.table.Selected()
+
+	return ok && m.state != stateLoading && m.err == nil && order.Status == api.StatusPending
+}
+
 func (m *ordersModel) View() string {
+	page := m.page()
+	if m.dialog != nil {
+		return ui.Overlay(page, m.dialog.View(), m.width, m.height)
+	}
+
+	return page
+}
+
+// page dessine l'onglet sans la fenêtre de paiement.
+func (m *ordersModel) page() string {
 	switch m.state {
 	case stateLoading:
 		return m.spinner.View() + ui.MutedStyle.Render(" Chargement des commandes...")
 
 	case stateDetail:
 		order, _ := m.table.Selected()
-		return ui.OrderDetail(order)
+		detail := ui.OrderDetail(order)
+		if m.canPay() {
+			detail += "\n\n" + ui.MutedStyle.Render("Cette commande attend votre paiement : appuyez sur p pour payer.")
+		}
+		return detail
 	}
 
 	if m.err != nil {
@@ -117,18 +173,30 @@ func (m *ordersModel) View() string {
 }
 
 func (m *ordersModel) Help() []key.Binding {
-	switch m.state {
-	case stateDetail:
-		return []key.Binding{backKey}
-	case stateList:
-		return []key.Binding{moveKey, detailKey, refreshKey}
+	if m.dialog != nil {
+		return m.dialog.Help()
 	}
 
-	return nil
+	var bindings []key.Binding
+	switch m.state {
+	case stateDetail:
+		bindings = []key.Binding{backKey}
+	case stateList:
+		bindings = []key.Binding{moveKey, detailKey, refreshKey}
+	}
+	if m.canPay() {
+		bindings = append(bindings, payKey)
+	}
+
+	return bindings
 }
 
+// KeepsTab garde l'onglet affiché tant que la fenêtre de paiement est ouverte.
 func (m *ordersModel) KeepsTab() bool {
-	return false
+	return m.dialog != nil
 }
 
-var detailKey = key.NewBinding(key.WithKeys("enter"), key.WithHelp("entrée", "détail"))
+var (
+	detailKey = key.NewBinding(key.WithKeys("enter"), key.WithHelp("entrée", "détail"))
+	payKey    = key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "payer"))
+)
