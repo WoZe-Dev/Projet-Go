@@ -9,6 +9,7 @@ import (
 
 	"leboncoin/internal/auth"
 	"leboncoin/internal/mail"
+	"leboncoin/internal/order"
 	"leboncoin/internal/product"
 
 	// Driver PostgreSQL pour database/sql.
@@ -35,9 +36,15 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
+
 	authStore := auth.NewStore(db)
-	auth.NewHandler(authStore, mailer).Routes(mux)
+	authHandler := auth.NewHandler(authStore, mailer)
+	authHandler.Routes(mux)
+
 	product.NewHandler(product.NewStore(db), authStore).Routes(mux)
+
+	// Les commandes utilisent les middlewares de authHandler pour protéger leurs routes
+	order.NewHandler(order.NewStore(db), authHandler).Routes(mux)
 
 	server := &http.Server{
 		Addr:         ":8080",

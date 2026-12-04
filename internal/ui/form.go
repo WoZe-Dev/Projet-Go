@@ -29,8 +29,7 @@ type FormScreen struct {
 	sending bool
 	spinner spinner.Model
 
-	width      int
-	background tea.Msg
+	width int
 }
 
 // sentMsg est la réponse de send, renvoyée au formulaire qui l'a envoyée.
@@ -70,9 +69,6 @@ func (s *FormScreen) Update(msg tea.Msg) tea.Cmd {
 		if s.form != nil {
 			s.form.WithWidth(s.width)
 		}
-
-	case tea.BackgroundColorMsg:
-		s.background = msg
 
 	case sentMsg:
 		// La réponse est arrivée : on réaffiche le formulaire et on transmet la réponse à l'application
@@ -131,19 +127,26 @@ func (s *FormScreen) KeepsTab() bool {
 	return s.sending
 }
 
-// reset recrée le formulaire avec le thème, la largeur et la couleur de fond de l'application.
+// reset recrée le formulaire (vide, ou avec les valeurs gardées après une erreur).
 func (s *FormScreen) reset() tea.Cmd {
-	s.form = s.build().
-		WithTheme(Theme()).
-		WithKeyMap(formKeyMap()).
-		WithShowHelp(false).
-		WithWidth(s.width)
-
-	if s.background != nil {
-		s.form.Update(s.background)
-	}
+	s.form = prepareForm(s.build(), s.width)
 
 	return s.form.Init()
+}
+
+// terminalBackground garde la couleur de fond du terminal (reçue par App au démarrage).
+// Les formulaires huh choisissent leurs couleurs selon un fond clair ou sombre : chaque nouveau formulaire la reçoit.
+var terminalBackground tea.Msg
+
+// prepareForm applique à un formulaire le thème, les touches, la largeur et la couleur de fond de l'application.
+func prepareForm(form *huh.Form, width int) *huh.Form {
+	form = form.WithTheme(Theme()).WithKeyMap(formKeyMap()).WithShowHelp(false).WithWidth(width)
+
+	if terminalBackground != nil {
+		form.Update(terminalBackground)
+	}
+
+	return form
 }
 
 // formKeyMap retourne les touches des formulaires : la touche tab est retirée (elle change d'onglet),

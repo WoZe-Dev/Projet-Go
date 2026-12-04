@@ -33,20 +33,6 @@ var (
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(Gray).
 			Padding(0, 1)
-
-	// CardStyle : cadre orange autour d'une fiche (produit, commande...)
-	CardStyle = lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder()).
-			BorderForeground(Orange).
-			Padding(1, 2).
-			Margin(1, 0)
-
-	// BannerStyle : cadre orange du titre affiché au lancement de l'application
-	BannerStyle = lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder()).
-			BorderForeground(Orange).
-			Padding(0, 2).
-			MarginBottom(1)
 )
 
 // Theme retourne le thème des formulaires huh aux couleurs de leboncoin.
