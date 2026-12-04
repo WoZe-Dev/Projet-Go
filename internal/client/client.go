@@ -148,6 +148,38 @@ func (client *Client) DeleteProduct(id int) (string, error) {
 	return response.Message, err
 }
 
+// ListAdminProducts récupère tous les produits (administrateurs uniquement).
+func (client *Client) ListAdminProducts() ([]api.Product, error) {
+	var products []api.Product
+	err := client.send(http.MethodGet, "/api/admin/products", nil, &products)
+
+	return products, err
+}
+
+// CreateAdminProduct crée un produit (administrateurs uniquement).
+func (client *Client) CreateAdminProduct(request api.CreateProductRequest) (api.Product, error) {
+	var product api.Product
+	err := client.send(http.MethodPost, "/api/admin/products", request, &product)
+
+	return product, err
+}
+
+// UpdateAdminProduct modifie un produit existant (administrateurs uniquement).
+func (client *Client) UpdateAdminProduct(id int, request api.UpdateProductRequest) (api.Product, error) {
+	var product api.Product
+	err := client.send(http.MethodPut, fmt.Sprintf("/api/admin/products/%d", id), request, &product)
+
+	return product, err
+}
+
+// DeleteAdminProduct supprime n'importe quel produit (administrateurs uniquement) et retourne le message du serveur.
+func (client *Client) DeleteAdminProduct(id int) (string, error) {
+	var response api.MessageResponse
+	err := client.send(http.MethodDelete, fmt.Sprintf("/api/admin/products/%d", id), nil, &response)
+
+	return response.Message, err
+}
+
 // ConfirmUser confirme un compte à la place de l'utilisateur (administrateurs uniquement).
 func (client *Client) ConfirmUser(id int) (string, error) {
 	var response api.MessageResponse
