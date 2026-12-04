@@ -16,41 +16,26 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-const (
-	leboncoinOrange = "#EC5A13"
-	leboncoinAmber  = "#FF8A4C"
-)
-
+// Styles propres à la mise en page de cet écran. Les couleurs et les styles communs
+// (badge, étiquette, prix...) viennent de internal/ui.
 var (
-	tuiContainerStyle = lipgloss.NewStyle().Padding(1, 2)
-
-	badgeStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#FFFFFF")).
-			Background(lipgloss.Color(leboncoinOrange)).
-			Bold(true).
-			Padding(0, 1)
-
-	tagStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color(leboncoinAmber)).
-			Border(lipgloss.RoundedBorder()).
-			BorderForeground(lipgloss.Color("8")).
-			Padding(0, 1)
-
 	detailHeaderStyle = lipgloss.NewStyle().
 				BorderStyle(lipgloss.NormalBorder()).
 				BorderBottom(true).
-				BorderForeground(lipgloss.Color(leboncoinOrange)).
+				BorderForeground(ui.Orange).
 				PaddingBottom(1).
 				MarginBottom(1)
 
-	detailFooterStyle = lipgloss.NewStyle().
-				Foreground(lipgloss.Color("8")).
-				MarginTop(1)
-
-	statusBannerStyle = lipgloss.NewStyle().
-				Foreground(lipgloss.Color("10")).
-				Bold(true).
-				MarginBottom(1)
+	// Raccourcis affichés en bas de l'écran
+	openKey    = key.NewBinding(key.WithKeys("enter"), key.WithHelp("entrée", "ouvrir"))
+	filterKey  = key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filtrer"))
+	refreshKey = key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "actualiser"))
+	moveKey    = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "choisir"))
+	scrollKey  = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "défiler"))
+	backKey    = key.NewBinding(key.WithKeys("esc"), key.WithHelp("échap", "retour"))
+	deleteKey  = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "supprimer mon annonce"))
+	keepKey    = key.NewBinding(key.WithKeys("enter"), key.WithHelp("entrée", "garder le filtre"))
+	clearKey   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("échap", "effacer"))
 )
 
 // productItem adapte api.Product à l'interface list.DefaultItem de Bubbles.
@@ -99,8 +84,8 @@ const (
 	stateDetail
 )
 
-// productsModel est le modèle Bubble Tea qui gère le chargement, la liste filtrable
-// et la fiche produit défilable.
+// productsModel est l'onglet "Annonces" : chargement, liste filtrable et fiche produit défilable.
+// Il respecte l'interface ui.Screen pour être affiché dans l'application.
 type productsModel struct {
 	apiClient      *client.Client
 	connectedEmail string
@@ -108,7 +93,6 @@ type productsModel struct {
 	state  browserState
 	width  int
 	height int
-	status string
 	err    error
 
 	spinner  spinner.Model
@@ -117,38 +101,34 @@ type productsModel struct {
 	selected *api.Product
 }
 
-func newProductsModel(apiClient *client.Client, connectedEmail string) productsModel {
+func newProductsModel(apiClient *client.Client, connectedEmail string) *productsModel {
 	sp := spinner.New(
 		spinner.WithSpinner(spinner.Dot),
-		spinner.WithStyle(lipgloss.NewStyle().Foreground(lipgloss.Color(leboncoinOrange))),
+		spinner.WithStyle(lipgloss.NewStyle().Foreground(ui.Orange)),
 	)
 
 	delegate := list.NewDefaultDelegate()
 	delegate.Styles.SelectedTitle = delegate.Styles.SelectedTitle.
-		Foreground(lipgloss.Color(leboncoinOrange)).
-		BorderLeftForeground(lipgloss.Color(leboncoinOrange))
+		Foreground(ui.Orange).
+		BorderLeftForeground(ui.Orange)
 	delegate.Styles.SelectedDesc = delegate.Styles.SelectedDesc.
-		Foreground(lipgloss.Color(leboncoinAmber)).
-		BorderLeftForeground(lipgloss.Color(leboncoinOrange))
+		Foreground(ui.Amber).
+		BorderLeftForeground(ui.Orange)
 
 	l := list.New(nil, delegate, 80, 20)
-	l.Title = "leboncoin — Annonces"
-	l.Styles.Title = lipgloss.NewStyle().
-		Background(lipgloss.Color(leboncoinOrange)).
-		Foreground(lipgloss.Color("#FFFFFF")).
-		Bold(true).
-		Padding(0, 1)
+	// Le nom de l'onglet et l'aide sont déjà affichés par l'application
+	l.SetShowTitle(false)
+	l.SetShowHelp(false)
 	l.SetStatusBarItemName("annonce", "annonces")
-	l.AdditionalShortHelpKeys = func() []key.Binding {
-		return []key.Binding{
-			key.NewBinding(key.WithKeys("enter"), key.WithHelp("entrée", "ouvrir")),
-			key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "actualiser")),
-		}
-	}
+	l.FilterInput.Prompt = "Filtrer : "
+	// q et échap ne quittent plus : on change d'onglet avec tab et on quitte avec ctrl+c
+	l.KeyMap.Quit.SetEnabled(false)
 
 	vp := viewport.New(viewport.WithWidth(76), viewport.WithHeight(16))
+	// Les flèches suffisent pour défiler : on garde les lettres libres (d supprime l'annonce)
+	vp.KeyMap.HalfPageDown.SetEnabled(false)
 
-	return productsModel{
+	return &productsModel{
 		apiClient:      apiClient,
 		connectedEmail: connectedEmail,
 		state:          stateLoading,
@@ -160,25 +140,54 @@ func newProductsModel(apiClient *client.Client, connectedEmail string) productsM
 	}
 }
 
-func (m productsModel) Init() tea.Cmd {
+func (m *productsModel) Title() string {
+	return "Annonces"
+}
+
+// Init recharge les annonces à chaque fois que l'onglet est affiché, pour voir les nouvelles annonces.
+func (m *productsModel) Init() tea.Cmd {
+	m.state = stateLoading
+	m.err = nil
 	return tea.Batch(m.spinner.Tick, m.loadProductsCmd())
 }
 
-func (m productsModel) loadProductsCmd() tea.Cmd {
+// KeepsTab est vrai pendant la saisie du filtre : tab sert alors à valider le filtre.
+func (m *productsModel) KeepsTab() bool {
+	return m.list.FilterState() == list.Filtering
+}
+
+// Help retourne les raccourcis de l'état affiché (liste, filtre ou fiche).
+func (m *productsModel) Help() []key.Binding {
+	switch {
+	case m.state == stateDetail:
+		bindings := []key.Binding{scrollKey, backKey}
+		if m.selected != nil && m.isOwner(*m.selected) {
+			bindings = append(bindings, deleteKey)
+		}
+		return bindings
+	case m.list.FilterState() == list.Filtering:
+		return []key.Binding{keepKey, clearKey}
+	case m.state == stateList:
+		return []key.Binding{moveKey, openKey, filterKey, refreshKey}
+	}
+	return nil
+}
+
+func (m *productsModel) loadProductsCmd() tea.Cmd {
 	return func() tea.Msg {
 		products, err := m.apiClient.ListProducts()
 		return productsLoadedMsg{products: products, err: err}
 	}
 }
 
-func (m productsModel) deleteProductCmd(id int) tea.Cmd {
+func (m *productsModel) deleteProductCmd(id int) tea.Cmd {
 	return func() tea.Msg {
 		message, err := m.apiClient.DeleteProduct(id)
 		return productDeletedMsg{message: message, err: err}
 	}
 }
 
-func (m productsModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *productsModel) Update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
@@ -187,13 +196,13 @@ func (m productsModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.state == stateDetail && m.selected != nil {
 			m.viewport.SetContent(m.renderProductDetail(*m.selected))
 		}
-		return m, nil
+		return nil
 
 	case productsLoadedMsg:
 		if msg.err != nil {
 			m.err = msg.err
 			m.state = stateList
-			return m, nil
+			return nil
 		}
 		m.err = nil
 		items := make([]list.Item, 0, len(msg.products))
@@ -202,71 +211,54 @@ func (m productsModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.list.SetItems(items)
 		m.state = stateList
-		return m, nil
+		return nil
 
 	case productDeletedMsg:
 		if msg.err != nil {
-			m.err = msg.err
-			return m, nil
+			return func() tea.Msg { return ui.Notice("", msg.err) }
 		}
-		m.err = nil
-		m.status = msg.message
+		// Retour à la liste rechargée, et notification du succès
 		m.selected = nil
-		m.state = stateLoading
-		return m, tea.Batch(m.spinner.Tick, m.loadProductsCmd())
+		return tea.Batch(m.Init(), func() tea.Msg { return ui.Notice(msg.message, nil) })
 
 	case spinner.TickMsg:
 		if m.state == stateLoading {
 			var cmd tea.Cmd
 			m.spinner, cmd = m.spinner.Update(msg)
-			return m, cmd
+			return cmd
 		}
 
 	case tea.KeyPressMsg:
 		switch m.state {
-		case stateLoading:
-			if msg.String() == "ctrl+c" || msg.String() == "q" || msg.String() == "esc" {
-				return m, tea.Quit
-			}
-
 		case stateList:
 			// Si l'utilisateur est en train de taper dans le filtre "/", on laisse la liste gérer la touche.
 			if m.list.FilterState() == list.Filtering {
 				break
 			}
 			switch msg.String() {
-			case "ctrl+c", "q", "esc":
-				return m, tea.Quit
 			case "r":
-				m.status = ""
-				m.err = nil
-				m.state = stateLoading
-				return m, tea.Batch(m.spinner.Tick, m.loadProductsCmd())
+				return m.Init()
 			case "enter":
 				if item, ok := m.list.SelectedItem().(productItem); ok {
 					p := item.product
 					m.selected = &p
-					m.status = ""
 					m.err = nil
 					m.viewport.SetContent(m.renderProductDetail(p))
 					m.viewport.GotoTop()
 					m.state = stateDetail
-					return m, nil
+					return nil
 				}
 			}
 
 		case stateDetail:
 			switch msg.String() {
-			case "ctrl+c", "q":
-				return m, tea.Quit
 			case "esc", "backspace":
 				m.selected = nil
-				m.err = nil
 				m.state = stateList
-				return m, nil
+				return nil
 			case "d":
 				if m.selected != nil && m.isOwner(*m.selected) {
-					return m, m.deleteProductCmd(m.selected.ID)
+					return m.deleteProductCmd(m.selected.ID)
 				}
 			}
 		}
@@ -280,39 +272,38 @@ func (m productsModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.viewport, cmd = m.viewport.Update(msg)
 	}
 
-	return m, cmd
+	return cmd
 }
 
 func (m *productsModel) resizeComponents() {
-	innerW := max(40, m.width-4)
-	innerH := max(10, m.height-4)
-	m.list.SetSize(innerW, innerH)
-	m.viewport.SetWidth(innerW)
-	m.viewport.SetHeight(max(6, innerH-5))
+	m.list.SetSize(m.width, m.height)
+	m.viewport.SetWidth(m.width)
+	// La fiche garde 5 lignes pour son en-tête (titre, prix, marge et trait orange)
+	m.viewport.SetHeight(max(3, m.height-5))
 }
 
-func (m productsModel) isOwner(p api.Product) bool {
+func (m *productsModel) isOwner(p api.Product) bool {
 	return m.connectedEmail != "" && strings.EqualFold(m.connectedEmail, p.SellerEmail)
 }
 
-func (m productsModel) renderProductDetail(p api.Product) string {
+func (m *productsModel) renderProductDetail(p api.Product) string {
 	tags := lipgloss.JoinHorizontal(
 		lipgloss.Top,
-		tagStyle.Render("Catégorie : "+p.Category),
+		ui.TagStyle.Render("Catégorie : "+p.Category),
 		" ",
-		tagStyle.Render("État : "+p.Condition),
+		ui.TagStyle.Render("État : "+p.Condition),
 		" ",
-		tagStyle.Render("Lieu : "+p.Location),
+		ui.TagStyle.Render("Lieu : "+p.Location),
 	)
 
 	descriptionBox := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
-		BorderForeground(lipgloss.Color("8")).
+		BorderForeground(ui.Gray).
 		Padding(1, 2).
 		Width(max(36, m.viewport.Width()-2)).
 		Render(p.Description)
 
-	meta := mutedStyle.Render(fmt.Sprintf(
+	meta := ui.MutedStyle.Render(fmt.Sprintf(
 		"Vendeur : %s  •  Publiée le %s",
 		p.SellerEmail,
 		p.CreatedAt.Local().Format("02/01/2006 à 15:04"),
@@ -321,69 +312,36 @@ func (m productsModel) renderProductDetail(p api.Product) string {
 	return fmt.Sprintf("%s\n\n%s\n\n%s", tags, descriptionBox, meta)
 }
 
-func (m productsModel) View() tea.View {
-	var body string
-
+func (m *productsModel) View() string {
 	switch m.state {
 	case stateLoading:
-		body = fmt.Sprintf("\n%s Chargement des annonces...", m.spinner.View())
+		return m.spinner.View() + ui.MutedStyle.Render(" Chargement des annonces...")
 
 	case stateList:
-		var parts []string
-		if m.status != "" {
-			parts = append(parts, statusBannerStyle.Render("✔ "+m.status))
-		}
 		if m.err != nil {
-			parts = append(parts, errorStyle.Render("✘ "+m.err.Error()))
+			return ui.ErrorStyle.Render("✘ "+m.err.Error()) + "\n\n" + ui.MutedStyle.Render("r pour réessayer")
 		}
-		if len(m.list.Items()) == 0 && m.err == nil {
-			parts = append(parts,
-				badgeStyle.Render("leboncoin — Annonces"),
-				"",
-				mutedStyle.Render("Aucune annonce pour le moment."),
-				detailFooterStyle.Render("r actualiser • q retour au menu"),
-			)
-		} else {
-			parts = append(parts, m.list.View())
+		if len(m.list.Items()) == 0 {
+			// Hors cours : lipgloss.Place centre un texte dans un rectangle de la taille de l'onglet.
+			return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center,
+				ui.MutedStyle.Render("Aucune annonce pour le moment."))
 		}
-		body = strings.Join(parts, "\n")
+		return m.list.View()
 
 	case stateDetail:
-		if m.selected != nil {
-			p := *m.selected
-			header := detailHeaderStyle.Width(max(36, m.viewport.Width())).Render(
-				fmt.Sprintf("%s  %s\n%s",
-					logoStyle.Render(p.Title),
-					badgeStyle.Render(p.Reference),
-					priceStyle.Render(formatPrice(p.Price)),
-				),
-			)
-
-			shortcuts := "↑/↓ défiler • échap retour à la liste"
-			if m.isOwner(p) {
-				shortcuts += " • d supprimer mon annonce"
-			}
-			shortcuts += fmt.Sprintf(" • q quitter (%d%%)", int(m.viewport.ScrollPercent()*100))
-
-			var parts []string
-			parts = append(parts, header)
-			if m.err != nil {
-				parts = append(parts, errorStyle.Render("✘ "+m.err.Error()))
-			}
-			parts = append(parts, m.viewport.View(), detailFooterStyle.Render(shortcuts))
-			body = strings.Join(parts, "\n")
+		if m.selected == nil {
+			return ""
 		}
+		p := *m.selected
+		header := detailHeaderStyle.Width(m.width).Render(
+			fmt.Sprintf("%s  %s\n%s",
+				ui.LogoStyle.Render(p.Title),
+				ui.BadgeStyle.Render(p.Reference),
+				ui.PriceStyle.Render(formatPrice(p.Price)),
+			),
+		)
+		return header + "\n" + m.viewport.View()
 	}
 
-	v := tea.NewView(tuiContainerStyle.Render(body))
-	v.AltScreen = true
-	return v
-}
-
-// runProductsBrowser lance l'interface Bubble Tea / Bubbles pour parcourir les annonces.
-func runProductsBrowser(apiClient *client.Client, connectedEmail string) {
-	program := tea.NewProgram(newProductsModel(apiClient, connectedEmail))
-	if _, err := program.Run(); err != nil {
-		ui.Error(err)
-	}
+	return ""
 }
