@@ -10,6 +10,7 @@ import (
 	"leboncoin/internal/auth"
 	"leboncoin/internal/mail"
 	"leboncoin/internal/order"
+	"leboncoin/internal/payment"
 	"leboncoin/internal/product"
 
 	// Hors cours : driver PostgreSQL pour database/sql.
@@ -44,7 +45,11 @@ func main() {
 	product.NewHandler(product.NewStore(db), authStore).Routes(mux)
 
 	// Les commandes utilisent les middlewares de authHandler pour protéger leurs routes
-	order.NewHandler(order.NewStore(db), authHandler).Routes(mux)
+	orderStore := order.NewStore(db)
+	order.NewHandler(orderStore, authHandler).Routes(mux)
+
+	// Un paiement accepté crée une commande payée (ou paie une commande en attente)
+	payment.NewHandler(orderStore, authHandler).Routes(mux)
 
 	server := &http.Server{
 		Addr:         ":8080",

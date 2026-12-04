@@ -47,7 +47,7 @@ func TestNormalizeLines(t *testing.T) {
 			{ProductReference: "PDT-AAA111", Quantity: 3},
 		}
 
-		got, err := normalizeLines(lines)
+		got, err := NormalizeLines(lines)
 		if err != nil {
 			t.Fatalf("erreur inattendue : %v", err)
 		}
@@ -83,7 +83,7 @@ func TestNormalizeLines(t *testing.T) {
 
 	for _, tt := range errorTests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := normalizeLines(tt.lines); err == nil {
+			if _, err := NormalizeLines(tt.lines); err == nil {
 				t.Error("une erreur était attendue")
 			}
 		})
