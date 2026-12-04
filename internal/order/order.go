@@ -21,6 +21,7 @@ var (
 	ErrOrderNotFound   = errors.New("Commande introuvable")
 	ErrUserNotFound    = errors.New("Utilisateur introuvable")
 	ErrProductNotFound = errors.New("Produit introuvable")
+	ErrNotPending      = errors.New("Cette commande n'est pas en attente de paiement")
 )
 
 // Order est une commande enregistrée en base.
@@ -114,9 +115,9 @@ func checkStatusChange(current, next, reason string) error {
 	return nil
 }
 
-// normalizeLines vérifie les produits demandés pour une nouvelle commande.
+// NormalizeLines vérifie les produits demandés pour une nouvelle commande.
 // Les références sont mises en majuscules et un même produit demandé deux fois est regroupé sur une seule ligne.
-func normalizeLines(lines []api.OrderLine) ([]api.OrderLine, error) {
+func NormalizeLines(lines []api.OrderLine) ([]api.OrderLine, error) {
 	if len(lines) == 0 {
 		return nil, errors.New("Une commande doit contenir au moins un produit")
 	}

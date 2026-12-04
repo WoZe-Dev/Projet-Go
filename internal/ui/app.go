@@ -157,7 +157,6 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.BackgroundColorMsg:
 		m.background = msg
-		terminalBackground = msg
 		return m, m.current().Update(msg)
 
 	case tea.KeyPressMsg:

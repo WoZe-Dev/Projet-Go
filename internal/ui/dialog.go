@@ -43,7 +43,7 @@ func NewDialog(title string, form *huh.Form, send func() tea.Msg) *Dialog {
 }
 
 func (d *Dialog) Init() tea.Cmd {
-	return d.form.Init()
+	return initForm(d.form)
 }
 
 // Update transmet le message au formulaire. done vaut true quand la fenêtre doit être fermée :
