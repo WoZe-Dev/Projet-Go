@@ -1,3 +1,6 @@
+// Package ui contient l'affichage commun aux applications en ligne de commande (client et administration) :
+// l'application plein écran et ses onglets (app.go), les formulaires (form.go, dialog.go),
+// l'affichage des commandes (orders.go), les couleurs et les styles (theme.go).
 package ui
 
 import (
@@ -154,6 +157,7 @@ func (m App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.BackgroundColorMsg:
 		m.background = msg
+		terminalBackground = msg
 		return m, m.current().Update(msg)
 
 	case tea.KeyPressMsg:
