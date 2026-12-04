@@ -1,32 +1,33 @@
-// Package ui contient l'affichage commun aux applications en ligne de commande (client et administration).
+// Package ui contient l'affichage commun aux applications en ligne de commande (client et administration) :
+// couleurs et styles (theme.go), formulaires et messages (ce fichier).
 package ui
 
 import (
 	// Hors cours : huh (Charmbracelet, imposé par le sujet) affiche des formulaires dans le terminal.
 	"charm.land/huh/v2"
-	// Hors cours : lipgloss (Charmbracelet) met le texte en forme (couleurs).
+	// Hors cours : lipgloss (Charmbracelet) met le texte en forme (couleurs, cadres).
 	"charm.land/lipgloss/v2"
 )
 
-var (
-	logoStyle    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#EC5A13")) // orange leboncoin
-	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))                 // vert
-	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))                  // rouge
-)
-
-// Logo affiche le titre de l'application en orange.
-func Logo(title string) {
-	lipgloss.Println(logoStyle.Render(title))
+// Banner affiche le titre de l'application dans un cadre orange, suivi d'un sous-titre en gris.
+func Banner(title, subtitle string) {
+	lipgloss.Println(BannerStyle.Render(LogoStyle.Render(title) + "  " + MutedStyle.Render(subtitle)))
 }
 
 // Success affiche un message en vert.
 func Success(message string) {
-	lipgloss.Println(successStyle.Render("✔ " + message))
+	lipgloss.Println(SuccessStyle.Render("✔ " + message))
 }
 
 // Error affiche une erreur en rouge.
 func Error(err error) {
-	lipgloss.Println(errorStyle.Render("✘ " + err.Error()))
+	lipgloss.Println(ErrorStyle.Render("✘ " + err.Error()))
+}
+
+// RunForm affiche un formulaire huh avec le thème leboncoin et attend que l'utilisateur le valide.
+// Chaque groupe est une page du formulaire.
+func RunForm(groups ...*huh.Group) error {
+	return huh.NewForm(groups...).WithTheme(Theme()).Run()
 }
 
 // Choose affiche un menu et retourne la valeur de l'option choisie.
@@ -34,9 +35,9 @@ func Error(err error) {
 func Choose(title string, options []huh.Option[string]) (string, error) {
 	var choice string
 
-	err := huh.NewForm(huh.NewGroup(
+	err := RunForm(huh.NewGroup(
 		huh.NewSelect[string]().Title(title).Options(options...).Value(&choice),
-	)).Run()
+	))
 
 	return choice, err
 }

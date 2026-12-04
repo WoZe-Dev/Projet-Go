@@ -36,7 +36,7 @@ func main() {
 	server := client.New(os.Getenv("SERVER_URL"))
 	connectedEmail := ""
 
-	ui.Logo("leboncoin - administration")
+	ui.Banner("leboncoin", "administration")
 
 	for {
 		var choice string
@@ -77,10 +77,10 @@ func main() {
 func login(server *client.Client) string {
 	var email, password string
 
-	err := huh.NewForm(huh.NewGroup(
+	err := ui.RunForm(huh.NewGroup(
 		huh.NewInput().Title("Email").Value(&email),
 		huh.NewInput().Title("Mot de passe").EchoMode(huh.EchoModePassword).Value(&password),
-	)).Run()
+	))
 	if err != nil {
 		return ""
 	}
@@ -174,11 +174,11 @@ func createUser(server *client.Client) {
 	var email, password string
 	role := api.RoleClient
 
-	err := huh.NewForm(huh.NewGroup(
+	err := ui.RunForm(huh.NewGroup(
 		huh.NewInput().Title("Email").Value(&email),
 		huh.NewInput().Title("Mot de passe").Description("8 caractères minimum").EchoMode(huh.EchoModePassword).Value(&password),
 		huh.NewSelect[string]().Title("Rôle").Options(roleOptions...).Value(&role),
-	)).Run()
+	))
 	if err != nil {
 		return
 	}
@@ -199,7 +199,7 @@ func editUser(server *client.Client, user api.User) {
 	role := user.Role
 	password := ""
 
-	err := huh.NewForm(huh.NewGroup(
+	err := ui.RunForm(huh.NewGroup(
 		huh.NewInput().Title("Email").Value(&email),
 		huh.NewSelect[string]().Title("Rôle").Options(roleOptions...).Value(&role),
 		huh.NewInput().
@@ -207,7 +207,7 @@ func editUser(server *client.Client, user api.User) {
 			Description("Laisser vide pour garder le mot de passe actuel").
 			EchoMode(huh.EchoModePassword).
 			Value(&password),
-	)).Run()
+	))
 	if err != nil {
 		return
 	}
@@ -236,14 +236,14 @@ func confirmUser(server *client.Client, user api.User) {
 func deleteUser(server *client.Client, user api.User) {
 	var confirmed bool
 
-	err := huh.NewForm(huh.NewGroup(
+	err := ui.RunForm(huh.NewGroup(
 		huh.NewConfirm().
 			Title("Supprimer le compte " + user.Email + " ?").
 			Description("Cette action est définitive").
 			Affirmative("Supprimer").
 			Negative("Annuler").
 			Value(&confirmed),
-	)).Run()
+	))
 	if err != nil || !confirmed {
 		return
 	}
