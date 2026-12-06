@@ -4,6 +4,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
+
+	"leboncoin/internal/api"
 )
 
 // Nombre d'essais pour trouver une référence produit libre.
@@ -53,14 +56,56 @@ func (store *Store) Create(p Product) (Product, error) {
 	return Product{}, errors.New("création du produit : aucune référence libre trouvée")
 }
 
+// selectProducts lit les produits avec l'email de leur vendeur et leur prix TTC calculé.
+// Les colonnes sont dans le même ordre que dans scanProduct.
+const selectProducts = `SELECT p.id, p.reference, p.title, p.description, p.price, ` + priceTTC + `,
+	p.category, p.condition, p.location, p.seller_id, u.email, p.created_at
+	FROM products p
+	JOIN users u ON u.id = p.seller_id`
+
+// orderByNewest trie les produits du plus récent au plus ancien.
+const orderByNewest = ` ORDER BY p.created_at DESC, p.id DESC`
+
+// scanner est ce qu'ont en commun *sql.Row (une ligne) et *sql.Rows (plusieurs lignes) : la méthode Scan.
+// scanProduct accepte donc les deux.
+type scanner interface {
+	Scan(dest ...any) error
+}
+
+// scanProduct lit une ligne de selectProducts dans un Product.
+func scanProduct(row scanner) (Product, error) {
+	var p Product
+	err := row.Scan(
+		&p.ID, &p.Reference, &p.Title, &p.Description, &p.Price, &p.PriceTTC,
+		&p.Category, &p.Condition, &p.Location,
+		&p.SellerID, &p.SellerEmail, &p.CreatedAt,
+	)
+
+	return p, err
+}
+
 // List retourne tous les produits, du plus récent au plus ancien.
 func (store *Store) List() ([]Product, error) {
-	rows, err := store.db.Query(
-		`SELECT p.id, p.reference, p.title, p.description, p.price, p.category, p.condition, p.location, p.seller_id, u.email, p.created_at
-		FROM products p
-		JOIN users u ON u.id = p.seller_id
-		ORDER BY p.created_at DESC, p.id DESC`,
-	)
+	return store.query(selectProducts + orderByNewest)
+}
+
+// Search retourne les produits qui respectent tous les critères de recherche, du plus récent au plus ancien.
+// Sans aucun critère, elle retourne tous les produits.
+func (store *Store) Search(search api.ProductSearch) ([]Product, error) {
+	conditions, args := searchConditions(search)
+
+	query := selectProducts
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	return store.query(query+orderByNewest, args...)
+}
+
+// query exécute une requête qui retourne plusieurs produits.
+// args... (paramètre variadique) donne les valeurs de $1, $2...
+func (store *Store) query(query string, args ...any) ([]Product, error) {
+	rows, err := store.db.Query(query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("liste des produits : %w", err)
 	}
@@ -68,12 +113,8 @@ func (store *Store) List() ([]Product, error) {
 
 	products := []Product{}
 	for rows.Next() {
-		var p Product
-		if err := rows.Scan(
-			&p.ID, &p.Reference, &p.Title, &p.Description, &p.Price,
-			&p.Category, &p.Condition, &p.Location,
-			&p.SellerID, &p.SellerEmail, &p.CreatedAt,
-		); err != nil {
+		p, err := scanProduct(rows)
+		if err != nil {
 			return nil, fmt.Errorf("lecture d'un produit : %w", err)
 		}
 		products = append(products, p)
@@ -88,18 +129,7 @@ func (store *Store) List() ([]Product, error) {
 
 // FindByID retourne le produit correspondant à cet identifiant.
 func (store *Store) FindByID(id int) (Product, error) {
-	var p Product
-	err := store.db.QueryRow(
-		`SELECT p.id, p.reference, p.title, p.description, p.price, p.category, p.condition, p.location, p.seller_id, u.email, p.created_at
-		FROM products p
-		JOIN users u ON u.id = p.seller_id
-		WHERE p.id = $1`,
-		id,
-	).Scan(
-		&p.ID, &p.Reference, &p.Title, &p.Description, &p.Price,
-		&p.Category, &p.Condition, &p.Location,
-		&p.SellerID, &p.SellerEmail, &p.CreatedAt,
-	)
+	p, err := scanProduct(store.db.QueryRow(selectProducts+` WHERE p.id = $1`, id))
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return Product{}, ErrNotFound

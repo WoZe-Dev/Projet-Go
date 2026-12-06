@@ -124,6 +124,15 @@ func (client *Client) ListProducts() ([]api.Product, error) {
 	return products, err
 }
 
+// SearchProducts récupère les annonces qui respectent les critères de recherche.
+// Les critères sont envoyés en JSON (POST) : ils peuvent contenir des espaces et des accents.
+func (client *Client) SearchProducts(search api.ProductSearch) ([]api.Product, error) {
+	var products []api.Product
+	err := client.send(http.MethodPost, "/api/products/search", search, &products)
+
+	return products, err
+}
+
 // GetProduct récupère la fiche détaillée d'un produit.
 func (client *Client) GetProduct(id int) (api.Product, error) {
 	var product api.Product
