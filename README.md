@@ -4,7 +4,7 @@ Projet Go : une plateforme d'achat sur le thème de leboncoin.
 
 ## Lancer le projet
 
-1. Démarrer la base de données, le serveur d'emails et le serveur :
+1. Démarrer la base de données, le serveur d'emails, le serveur et les serveurs SSH :
    ```bash
    docker compose up -d
    ```
@@ -23,7 +23,9 @@ Projet Go : une plateforme d'achat sur le thème de leboncoin.
    ssh -p 2222 localhost   # application client
    ssh -p 2223 localhost   # application d'administration
    ```
-   Le serveur SSH ne demande pas de mot de passe : on se connecte ensuite dans l'application, comme dans le terminal. Plusieurs utilisateurs peuvent être connectés en même temps, chacun avec sa propre session.
+   Le serveur SSH ne demande pas de mot de passe : on se connecte ensuite dans l'application, comme dans le terminal. Plusieurs utilisateurs peuvent être connectés en même temps, chacun avec sa propre session. Les ports SSH ne sont ouverts que sur cette machine (`localhost`), et une session sans activité est fermée au bout de 30 minutes.
+
+   Au premier démarrage, les serveurs SSH compilent l'application (`go run`) : `ssh` répond « Connection refused » pendant quelques secondes. Si cela dure, regarder les erreurs avec `docker compose logs client-ssh` (ou `admin-ssh`).
 
 | Action | Commande |
 |--------|----------|

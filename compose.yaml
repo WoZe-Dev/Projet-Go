@@ -103,8 +103,9 @@ services:
     user: go
     working_dir: /home/go
     command: go run ./cmd/client
+    # Seulement sur cette machine (127.0.0.1) : le serveur SSH ne demande pas de mot de passe
     ports:
-      - "2222:2222"
+      - "127.0.0.1:2222:2222"
     volumes:
       - .:/home/go
       - go:/go
@@ -124,7 +125,7 @@ services:
     working_dir: /home/go
     command: go run ./cmd/admin
     ports:
-      - "2223:2223"
+      - "127.0.0.1:2223:2223"
     volumes:
       - .:/home/go
       - go:/go

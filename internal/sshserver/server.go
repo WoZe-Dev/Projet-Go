@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"leboncoin/internal/ui"
 
@@ -22,6 +23,9 @@ import (
 	"charm.land/wish/v2/bubbletea"
 	"charm.land/wish/v2/logging"
 )
+
+// idleTimeout ferme une connexion SSH restée sans activité (aucune touche) pendant cette durée.
+const idleTimeout = 30 * time.Minute
 
 // Serve démarre le serveur SSH de l'application name ("client" ou "admin") à l'adresse address
 // (exemple : ":2222") et bloque tant qu'il tourne. newApp crée l'application d'une nouvelle connexion.
@@ -39,6 +43,8 @@ func Serve(name, address string, newApp func() ui.App) error {
 		// La clé du serveur est créée au premier démarrage puis réutilisée : le client SSH reconnaît
 		// ainsi le serveur aux connexions suivantes.
 		wish.WithHostKeyPath(keyPath),
+		// Une session oubliée (terminal laissé ouvert) est fermée au bout de idleTimeout
+		wish.WithIdleTimeout(idleTimeout),
 		// Les middlewares s'exécutent du dernier au premier : chaque connexion est d'abord journalisée,
 		// puis refusée si elle n'a pas de terminal (ssh -T), puis reçoit son application.
 		wish.WithMiddleware(
