@@ -170,7 +170,7 @@ func (m *basketModel) Update(msg tea.Msg) tea.Cmd {
 }
 
 // pay ouvre la fenêtre de paiement du panier. Le total affiché est envoyé au serveur,
-// qui refuse le paiement si le panier a changé depuis (par exemple depuis une autre session).
+// qui refuse le paiement si le total du panier a changé depuis (par exemple depuis une autre session).
 func (m *basketModel) pay() tea.Cmd {
 	server := m.server
 	total := m.basket.TotalTTC

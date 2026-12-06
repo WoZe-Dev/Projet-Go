@@ -258,7 +258,7 @@ func (client *Client) UpdateOrderStatus(reference, status, reason string) (api.O
 }
 
 // PayBasket paie par carte bancaire le panier enregistré de l'utilisateur connecté.
-// total est le total TTC affiché : le serveur refuse le paiement si le panier a changé depuis.
+// total est le total TTC affiché : le serveur refuse le paiement si le total du panier a changé depuis.
 // Le serveur crée alors une commande au statut "payé" et vide le panier.
 func (client *Client) PayBasket(card api.Card, total float64) (api.Order, error) {
 	var order api.Order
