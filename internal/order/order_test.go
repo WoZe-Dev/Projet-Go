@@ -112,3 +112,24 @@ func TestTotal(t *testing.T) {
 		})
 	}
 }
+
+func TestSameAmount(t *testing.T) {
+	tests := []struct {
+		name string
+		a, b float64
+		want bool
+	}{
+		{"mêmes montants", 59.88, 59.88, true},
+		{"erreur de calcul des float64", 0.1 + 0.2, 0.3, true},
+		{"un centime d'écart", 59.88, 59.89, false},
+		{"panier vidé", 0, 12.5, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := SameAmount(tt.a, tt.b); got != tt.want {
+				t.Errorf("SameAmount(%v, %v) = %v, attendu %v", tt.a, tt.b, got, tt.want)
+			}
+		})
+	}
+}

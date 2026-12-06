@@ -80,9 +80,9 @@ func OrderTree(order api.Order) string {
 
 	for _, item := range order.Items {
 		t.Child(fmt.Sprintf("%d × %s %s", item.Quantity, item.Title,
-			MutedStyle.Render(fmt.Sprintf("· %s · %s", Euros(item.UnitPrice), item.ProductReference))))
+			MutedStyle.Render(fmt.Sprintf("· %s TTC · %s", Euros(item.UnitPrice), item.ProductReference))))
 	}
-	t.Child(PriceStyle.Render("Total " + Euros(order.Total)))
+	t.Child(PriceStyle.Render("Total TTC " + Euros(order.Total)))
 
 	return t.String()
 }
@@ -128,9 +128,9 @@ func (t *OrderTable) View(height int) string {
 	first := max(0, t.Cursor-visible+1)
 	last := min(len(t.Orders), first+visible)
 
-	headers := []string{"", "Référence", "Date", "Statut", "Articles", "Total"}
+	headers := []string{"", "Référence", "Date", "Statut", "Articles", "Total TTC"}
 	if t.ShowClient {
-		headers = []string{"", "Référence", "Client", "Date", "Statut", "Total"}
+		headers = []string{"", "Référence", "Client", "Date", "Statut", "Total TTC"}
 	}
 	statusColumn := 3
 	if t.ShowClient {

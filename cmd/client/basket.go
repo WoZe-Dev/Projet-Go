@@ -29,6 +29,7 @@ var (
 	basketEditKey   = key.NewBinding(key.WithKeys("enter"), key.WithHelp("entrée", "saisir la quantité"))
 	basketRemoveKey = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "retirer"))
 	basketClearKey  = key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "vider"))
+	basketPayKey    = key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "payer"))
 	addToBasketKey  = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "ajouter au panier"))
 )
 
@@ -48,7 +49,8 @@ type basketModel struct {
 	state         browserState
 	basket        api.Basket
 	cursor        int        // numéro de la ligne choisie
-	dialog        *ui.Dialog // fenêtre ouverte (quantité ou vidage), nil quand elle est fermée
+	dialog        *ui.Dialog // fenêtre ouverte (quantité, vidage ou paiement), nil quand elle est fermée
+	paying        bool       // la fenêtre ouverte est celle du paiement : le panier est rechargé quand elle se ferme
 	err           error
 	spinner       spinner.Model
 	width, height int
@@ -84,8 +86,18 @@ func (m *basketModel) Update(msg tea.Msg) tea.Cmd {
 	// Quand une fenêtre est ouverte, elle reçoit tout. Sa réponse (le panier à jour) revient ensuite à l'onglet.
 	if m.dialog != nil {
 		cmd, done := m.dialog.Update(msg)
-		if done {
-			m.dialog = nil
+		if !done {
+			return cmd
+		}
+		m.dialog = nil
+
+		// Après un paiement (accepté ou refusé), le panier est rechargé : vide si la commande est créée,
+		// avec le nouveau total s'il avait changé. cmd est nil quand la fenêtre est fermée sans payer.
+		if m.paying {
+			m.paying = false
+			if cmd != nil {
+				return tea.Batch(cmd, m.Init())
+			}
 		}
 		return cmd
 	}
@@ -149,10 +161,26 @@ func (m *basketModel) Update(msg tea.Msg) tea.Cmd {
 		case "v":
 			m.dialog = clearBasketDialog(m.server)
 			return m.dialog.Init()
+		case "p":
+			return m.pay()
 		}
 	}
 
 	return nil
+}
+
+// pay ouvre la fenêtre de paiement du panier. Le total affiché est envoyé au serveur,
+// qui refuse le paiement si le panier a changé depuis (par exemple depuis une autre session).
+func (m *basketModel) pay() tea.Cmd {
+	server := m.server
+	total := m.basket.TotalTTC
+
+	m.paying = true
+	m.dialog = paymentDialog(total, func(c api.Card) (api.Order, error) {
+		return server.PayBasket(c, total)
+	})
+
+	return m.dialog.Init()
 }
 
 // selected retourne le produit choisi, et false si le panier est vide ou pas encore chargé.
@@ -353,7 +381,7 @@ func (m *basketModel) Help() []key.Binding {
 		return []key.Binding{refreshKey}
 	}
 
-	return []key.Binding{moveKey, basketPlusKey, basketEditKey, basketRemoveKey, basketClearKey, refreshKey}
+	return []key.Binding{moveKey, basketPlusKey, basketEditKey, basketRemoveKey, basketClearKey, basketPayKey, refreshKey}
 }
 
 // KeepsTab garde l'onglet affiché tant qu'une fenêtre est ouverte.

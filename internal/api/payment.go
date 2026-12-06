@@ -8,11 +8,12 @@ type Card struct {
 	CVC    string `json:"cvc"`
 }
 
-// PaymentRequest est envoyé pour payer des produits (le contenu du panier).
-// Le serveur crée alors une commande au statut "payé".
-type PaymentRequest struct {
-	Card  Card        `json:"card"`
-	Lines []OrderLine `json:"lines"`
+// PayBasketRequest est envoyé pour payer le panier enregistré de l'utilisateur.
+// Le serveur crée alors une commande au statut "payé" et vide le panier.
+type PayBasketRequest struct {
+	Card Card `json:"card"`
+	// Total TTC affiché au client : le paiement est refusé si le panier a changé depuis
+	Total float64 `json:"total"`
 }
 
 // PayOrderRequest est envoyé pour payer une commande "en attente" (créée par un administrateur).

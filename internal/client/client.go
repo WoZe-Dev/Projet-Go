@@ -257,11 +257,12 @@ func (client *Client) UpdateOrderStatus(reference, status, reason string) (api.O
 	return order, err
 }
 
-// Pay paie des produits (le contenu du panier) par carte bancaire.
-// Le serveur crée alors une commande au statut "payé".
-func (client *Client) Pay(request api.PaymentRequest) (api.Order, error) {
+// PayBasket paie par carte bancaire le panier enregistré de l'utilisateur connecté.
+// total est le total TTC affiché : le serveur refuse le paiement si le panier a changé depuis.
+// Le serveur crée alors une commande au statut "payé" et vide le panier.
+func (client *Client) PayBasket(card api.Card, total float64) (api.Order, error) {
 	var order api.Order
-	err := client.send(http.MethodPost, "/api/payments", request, &order)
+	err := client.send(http.MethodPost, "/api/basket/payment", api.PayBasketRequest{Card: card, Total: total}, &order)
 
 	return order, err
 }
