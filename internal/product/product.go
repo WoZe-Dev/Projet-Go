@@ -39,7 +39,7 @@ type Product struct {
 	Title       string
 	Description string
 	Price       float64 // prix hors taxes
-	PriceTTC    float64 // prix toutes taxes comprises, calculé par la base (voir priceTTC dans search.go)
+	PriceTTC    float64 // prix toutes taxes comprises, calculé par la base (voir PriceTTCSQL dans search.go)
 	Category    string
 	Condition   string
 	Location    string

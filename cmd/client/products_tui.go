@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -176,6 +177,9 @@ func (m *productsModel) Help() []key.Binding {
 	switch {
 	case m.state == stateDetail:
 		bindings := []key.Binding{scrollKey, backKey}
+		if m.connectedEmail != "" {
+			bindings = append(bindings, addToBasketKey)
+		}
 		if m.selected != nil && m.isOwner(*m.selected) {
 			bindings = append(bindings, deleteKey)
 		}
@@ -184,12 +188,27 @@ func (m *productsModel) Help() []key.Binding {
 		return []key.Binding{keepKey, clearKey}
 	case m.state == stateList:
 		bindings := []key.Binding{moveKey, openKey, filterKey, refreshKey}
+		if m.connectedEmail != "" {
+			bindings = append(bindings, addToBasketKey)
+		}
 		if m.search != nil {
 			bindings = append(bindings, allKey)
 		}
 		return bindings
 	}
 	return nil
+}
+
+// addToBasket ajoute un exemplaire du produit au panier. Le panier est lié à un compte :
+// un visiteur doit d'abord se connecter.
+func (m *productsModel) addToBasket(p api.Product) tea.Cmd {
+	if m.connectedEmail == "" {
+		return func() tea.Msg {
+			return ui.Notice("", errors.New("Connectez-vous pour ajouter des produits au panier"))
+		}
+	}
+
+	return addToBasketCmd(m.apiClient, p)
 }
 
 // loadProductsCmd charge les annonces : les résultats de la recherche en cours, ou toutes les annonces.
@@ -272,6 +291,10 @@ func (m *productsModel) Update(msg tea.Msg) tea.Cmd {
 					m.resizeComponents()
 					return m.Init()
 				}
+			case "a":
+				if item, ok := m.list.SelectedItem().(productItem); ok {
+					return m.addToBasket(item.product)
+				}
 			case "enter":
 				if item, ok := m.list.SelectedItem().(productItem); ok {
 					p := item.product
@@ -290,6 +313,10 @@ func (m *productsModel) Update(msg tea.Msg) tea.Cmd {
 				m.selected = nil
 				m.state = stateList
 				return nil
+			case "a":
+				if m.selected != nil {
+					return m.addToBasket(*m.selected)
+				}
 			case "d":
 				if m.selected != nil && m.isOwner(*m.selected) {
 					return m.deleteProductCmd(m.selected.ID)

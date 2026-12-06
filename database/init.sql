@@ -41,6 +41,26 @@ CREATE TABLE products (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Panier d'un utilisateur. Un seul panier par compte (user_id UNIQUE), créé la première fois
+-- que l'utilisateur ouvre son panier ou y ajoute un produit. Il est gardé en base :
+-- l'utilisateur le retrouve à chaque connexion.
+CREATE TABLE baskets (
+    id SERIAL PRIMARY KEY,
+    -- Identifiant métier généré automatiquement (ex : BSK-1KH8E7)
+    reference TEXT NOT NULL UNIQUE,
+    user_id INTEGER NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Produits du panier avec leur quantité. Un produit n'apparaît qu'une fois par panier (clé primaire double).
+-- Si le produit est supprimé, il disparaît aussi des paniers (ON DELETE CASCADE).
+CREATE TABLE basket_items (
+    basket_id INTEGER NOT NULL REFERENCES baskets (id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+    quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 99),
+    PRIMARY KEY (basket_id, product_id)
+);
+
 -- Commandes des clients. Une commande est créée par un administrateur (statut "en attente")
 -- ou au paiement d'un panier (statut "payé").
 CREATE TABLE orders (
