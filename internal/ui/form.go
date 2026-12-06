@@ -131,22 +131,21 @@ func (s *FormScreen) KeepsTab() bool {
 func (s *FormScreen) reset() tea.Cmd {
 	s.form = prepareForm(s.build(), s.width)
 
-	return s.form.Init()
+	return initForm(s.form)
 }
 
-// terminalBackground garde la couleur de fond du terminal (reçue par App au démarrage).
-// Les formulaires huh choisissent leurs couleurs selon un fond clair ou sombre : chaque nouveau formulaire la reçoit.
-var terminalBackground tea.Msg
-
-// prepareForm applique à un formulaire le thème, les touches, la largeur et la couleur de fond de l'application.
+// prepareForm applique à un formulaire le thème, les touches et la largeur de l'application.
 func prepareForm(form *huh.Form, width int) *huh.Form {
-	form = form.WithTheme(Theme()).WithKeyMap(formKeyMap()).WithShowHelp(false).WithWidth(width)
+	return form.WithTheme(Theme()).WithKeyMap(formKeyMap()).WithShowHelp(false).WithWidth(width)
+}
 
-	if terminalBackground != nil {
-		form.Update(terminalBackground)
-	}
-
-	return form
+// initForm démarre un nouveau formulaire et demande la couleur de fond du terminal.
+// Les formulaires huh choisissent leurs couleurs selon un fond clair ou sombre : la réponse
+// (tea.BackgroundColorMsg) passe par App puis par l'écran, jusqu'au formulaire.
+// Chaque formulaire pose la question à son propre terminal : avec SSH, plusieurs utilisateurs
+// partagent le même programme, une variable commune mélangerait leurs couleurs.
+func initForm(form *huh.Form) tea.Cmd {
+	return tea.Batch(form.Init(), tea.RequestBackgroundColor)
 }
 
 // formKeyMap retourne les touches des formulaires : la touche tab est retirée (elle change d'onglet),
