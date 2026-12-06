@@ -36,7 +36,11 @@ var (
 	deleteKey  = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "supprimer mon annonce"))
 	keepKey    = key.NewBinding(key.WithKeys("enter"), key.WithHelp("entrée", "garder le filtre"))
 	clearKey   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("échap", "effacer"))
+	allKey     = key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "toutes les annonces"))
 )
+
+// searchBannerHeight : lignes occupées par le bandeau de recherche (le bandeau et une ligne vide)
+const searchBannerHeight = 2
 
 // productItem adapte api.Product à l'interface list.DefaultItem de Bubbles.
 type productItem struct {
@@ -49,7 +53,7 @@ func (i productItem) Title() string {
 
 func (i productItem) Description() string {
 	return fmt.Sprintf("%s  •  %s  •  %s  •  %s",
-		formatPrice(i.product.Price),
+		formatProductPrice(i.product),
 		i.product.Category,
 		i.product.Condition,
 		i.product.Location,
@@ -89,6 +93,8 @@ const (
 type productsModel struct {
 	apiClient      *client.Client
 	connectedEmail string
+	// search contient les critères de la recherche en cours (onglet "Rechercher"), nil : toutes les annonces
+	search *api.ProductSearch
 
 	state  browserState
 	width  int
@@ -140,6 +146,15 @@ func newProductsModel(apiClient *client.Client, connectedEmail string) *products
 	}
 }
 
+// newSearchResultsModel crée l'onglet "Annonces" qui n'affiche que les résultats d'une recherche.
+// Il garde le titre "Annonces" : il remplace donc l'onglet "Annonces" de l'application.
+func newSearchResultsModel(apiClient *client.Client, connectedEmail string, search api.ProductSearch) *productsModel {
+	m := newProductsModel(apiClient, connectedEmail)
+	m.search = &search
+
+	return m
+}
+
 func (m *productsModel) Title() string {
 	return "Annonces"
 }
@@ -168,13 +183,25 @@ func (m *productsModel) Help() []key.Binding {
 	case m.list.FilterState() == list.Filtering:
 		return []key.Binding{keepKey, clearKey}
 	case m.state == stateList:
-		return []key.Binding{moveKey, openKey, filterKey, refreshKey}
+		bindings := []key.Binding{moveKey, openKey, filterKey, refreshKey}
+		if m.search != nil {
+			bindings = append(bindings, allKey)
+		}
+		return bindings
 	}
 	return nil
 }
 
+// loadProductsCmd charge les annonces : les résultats de la recherche en cours, ou toutes les annonces.
 func (m *productsModel) loadProductsCmd() tea.Cmd {
+	search := m.search
+
 	return func() tea.Msg {
+		if search != nil {
+			products, err := m.apiClient.SearchProducts(*search)
+			return productsLoadedMsg{products: products, err: err}
+		}
+
 		products, err := m.apiClient.ListProducts()
 		return productsLoadedMsg{products: products, err: err}
 	}
@@ -238,6 +265,13 @@ func (m *productsModel) Update(msg tea.Msg) tea.Cmd {
 			switch msg.String() {
 			case "r":
 				return m.Init()
+			case "x":
+				// Fin de la recherche : on réaffiche toutes les annonces
+				if m.search != nil {
+					m.search = nil
+					m.resizeComponents()
+					return m.Init()
+				}
 			case "enter":
 				if item, ok := m.list.SelectedItem().(productItem); ok {
 					p := item.product
@@ -276,7 +310,12 @@ func (m *productsModel) Update(msg tea.Msg) tea.Cmd {
 }
 
 func (m *productsModel) resizeComponents() {
-	m.list.SetSize(m.width, m.height)
+	listHeight := m.height
+	if m.search != nil {
+		// Le bandeau de recherche prend la place du haut de la liste
+		listHeight = max(3, m.height-searchBannerHeight)
+	}
+	m.list.SetSize(m.width, listHeight)
 	m.viewport.SetWidth(m.width)
 	// La fiche garde 5 lignes pour son en-tête (titre, prix, marge et trait orange)
 	m.viewport.SetHeight(max(3, m.height-5))
@@ -321,8 +360,11 @@ func (m *productsModel) View() string {
 		if m.err != nil {
 			return ui.ErrorStyle.Render("✘ "+m.err.Error()) + "\n\n" + ui.MutedStyle.Render("r pour réessayer")
 		}
+		if m.search != nil {
+			return m.searchBanner() + "\n\n" + m.searchResultsView()
+		}
 		if len(m.list.Items()) == 0 {
-			// Hors cours : lipgloss.Place centre un texte dans un rectangle de la taille de l'onglet.
+			// lipgloss.Place centre un texte dans un rectangle de la taille de l'onglet.
 			return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center,
 				ui.MutedStyle.Render("Aucune annonce pour le moment."))
 		}
@@ -337,11 +379,35 @@ func (m *productsModel) View() string {
 			fmt.Sprintf("%s  %s\n%s",
 				ui.LogoStyle.Render(p.Title),
 				ui.BadgeStyle.Render(p.Reference),
-				ui.PriceStyle.Render(formatPrice(p.Price)),
+				ui.PriceStyle.Render(formatProductPrice(p)),
 			),
 		)
 		return header + "\n" + m.viewport.View()
 	}
 
 	return ""
+}
+
+// searchBanner affiche les critères de la recherche en cours et le nombre d'annonces trouvées.
+func (m *productsModel) searchBanner() string {
+	count := len(m.list.Items())
+	found := fmt.Sprintf("%d annonce trouvée", count)
+	if count > 1 {
+		found = fmt.Sprintf("%d annonces trouvées", count)
+	}
+
+	banner := ui.BadgeStyle.Render("Recherche") + " " + describeSearch(*m.search) + "  " + ui.MutedStyle.Render("("+found+")")
+
+	// Le bandeau tient sur une ligne : s'il est trop long, il est coupé à la largeur de l'onglet
+	return lipgloss.NewStyle().MaxWidth(m.width).Render(banner)
+}
+
+// searchResultsView affiche les annonces trouvées, ou un message si aucune ne correspond.
+func (m *productsModel) searchResultsView() string {
+	if len(m.list.Items()) > 0 {
+		return m.list.View()
+	}
+
+	return lipgloss.Place(m.width, max(3, m.height-searchBannerHeight), lipgloss.Center, lipgloss.Center,
+		ui.MutedStyle.Render("Aucune annonce ne correspond à votre recherche.\n\nx pour revoir toutes les annonces"))
 }

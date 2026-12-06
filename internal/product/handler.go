@@ -26,6 +26,7 @@ func NewHandler(store *Store, authHandler *auth.Handler) *Handler {
 func (handler *Handler) Routes(mux *http.ServeMux) {
 	// Consultation publique et actions d'un utilisateur connecté
 	mux.HandleFunc("GET /api/products", handler.list)
+	mux.HandleFunc("POST /api/products/search", handler.search)
 	mux.HandleFunc("GET /api/products/{id}", handler.get)
 	mux.HandleFunc("POST /api/products", handler.auth.RequireUser(handler.create))
 	mux.HandleFunc("DELETE /api/products/{id}", handler.auth.RequireUser(handler.delete))
@@ -47,6 +48,34 @@ func (handler *Handler) list(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// make avec une longueur 0 : une liste vide est envoyée en JSON comme [] et non comme null
+	response := make([]api.Product, 0, len(products))
+	for _, p := range products {
+		response = append(response, p.ToAPI())
+	}
+
+	web.WriteJSON(w, http.StatusOK, response)
+}
+
+// search renvoie les annonces qui respectent les critères envoyés en JSON (nom, description,
+// catégorie, prix HT et prix TTC). La route est publique : un visiteur peut aussi chercher.
+func (handler *Handler) search(w http.ResponseWriter, r *http.Request) {
+	var search api.ProductSearch
+	if err := web.ReadJSON(r, &search); err != nil {
+		web.WriteMessage(w, http.StatusBadRequest, "Requête invalide")
+		return
+	}
+
+	if err := ValidateSearch(search); err != nil {
+		web.WriteMessage(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	products, err := handler.store.Search(search)
+	if err != nil {
+		web.InternalError(w, err)
+		return
+	}
+
 	response := make([]api.Product, 0, len(products))
 	for _, p := range products {
 		response = append(response, p.ToAPI())
