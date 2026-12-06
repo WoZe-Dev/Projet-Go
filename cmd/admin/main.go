@@ -18,8 +18,9 @@ import (
 
 // L'application d'administration est, comme le client, une application plein écran avec des onglets
 // (l'application elle-même est dans internal/ui). Les écrans sont dans les autres fichiers du dossier :
-//   - orders.go : l'onglet "Commandes" (statuts, création d'une commande pour un client)
-//   - users.go  : l'onglet "Utilisateurs" (création, modification, confirmation, suppression)
+//   - products.go : l'onglet "Produits" (liste, fiche, création, modification, suppression)
+//   - orders.go   : l'onglet "Commandes" (statuts, création d'une commande pour un client)
+//   - users.go    : l'onglet "Utilisateurs" (création, modification, confirmation, suppression)
 
 // Hors cours : huh.Option[string] utilise les generics : [string] est le type de la valeur choisie.
 var roleOptions = []huh.Option[string]{
@@ -45,6 +46,7 @@ func visitorTabs(server *client.Client) []ui.Screen {
 // adminTabs retourne les onglets affichés une fois l'administrateur connecté.
 func adminTabs(server *client.Client, adminEmail string) []ui.Screen {
 	return []ui.Screen{
+		newProductsScreen(server),
 		newOrdersScreen(server),
 		newUsersScreen(server, adminEmail),
 		logoutScreen(server),

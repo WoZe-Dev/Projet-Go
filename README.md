@@ -29,4 +29,5 @@ La base est créée par `database/init.sql` au premier démarrage. Après une mi
 ## Fonctionnalités
 
 - **Authentification** : inscription, confirmation par code reçu par email, connexion, déconnexion, mot de passe oublié
+- **Gestion des produits** (administrateur) : liste des produits, fiche détaillée, création, modification et suppression
 - **Gestion des utilisateurs** (administrateur) : liste des comptes, création, modification (email, rôle, mot de passe), suppression et confirmation d'un compte
