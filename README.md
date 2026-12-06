@@ -4,7 +4,7 @@ Projet Go : une plateforme d'achat sur le thème de leboncoin.
 
 ## Lancer le projet
 
-1. Démarrer la base de données, le serveur d'emails et le serveur :
+1. Démarrer la base de données, le serveur d'emails, le serveur et les serveurs SSH :
    ```bash
    docker compose up -d
    ```
@@ -18,6 +18,14 @@ Projet Go : une plateforme d'achat sur le thème de leboncoin.
    ```
    Compte administrateur : `admin@admin.fr` / `admin1234`
 4. Lire les emails envoyés (codes de confirmation et de réinitialisation) : http://localhost:8026
+5. Ou utiliser les applications avec un client SSH (démarrées par `docker compose up -d`) :
+   ```bash
+   ssh -p 2222 localhost   # application client
+   ssh -p 2223 localhost   # application d'administration
+   ```
+   Le serveur SSH ne demande pas de mot de passe : on se connecte ensuite dans l'application, comme dans le terminal. Plusieurs utilisateurs peuvent être connectés en même temps, chacun avec sa propre session. Les ports SSH ne sont ouverts que sur cette machine (`localhost`), et une session sans activité est fermée au bout de 30 minutes.
+
+   Au premier démarrage, les serveurs SSH compilent l'application (`go run`) : `ssh` répond « Connection refused » pendant quelques secondes. Si cela dure, regarder les erreurs avec `docker compose logs client-ssh` (ou `admin-ssh`).
 
 | Action | Commande |
 |--------|----------|
@@ -25,6 +33,12 @@ Projet Go : une plateforme d'achat sur le thème de leboncoin.
 | Arrêter et vider la base | `docker compose down -v` |
 
 La base est créée par `database/init.sql` au premier démarrage. Après une mise à jour de ce fichier, il faut vider la base avec `docker compose down -v`.
+
+`docker compose down -v` supprime aussi la clé des serveurs SSH : au démarrage suivant, ils en créent une nouvelle et `ssh` signale que la clé a changé. Il suffit alors d'oublier l'ancienne clé :
+```bash
+ssh-keygen -R "[localhost]:2222"
+ssh-keygen -R "[localhost]:2223"
+```
 
 ## Fonctionnalités
 
@@ -38,3 +52,4 @@ La base est créée par `database/init.sql` au premier démarrage. Après une mi
 - **Gestion des commandes** (administrateur, onglet « Commandes ») : liste des commandes de tous les clients, changement de statut (`s`, raison obligatoire pour une annulation) et création d'une commande « en attente » pour un client (`n`)
 - **Gestion des produits** (administrateur) : liste des produits, fiche détaillée, création, modification et suppression
 - **Gestion des utilisateurs** (administrateur) : liste des comptes, création, modification (email, rôle, mot de passe), suppression et confirmation d'un compte
+- **Interface SSH** : les applications client et administration sont aussi accessibles en SSH (ports 2222 et 2223), avec toutes leurs fonctionnalités (paquet `internal/sshserver`, avec `wish` de Charmbracelet)

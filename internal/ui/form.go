@@ -143,7 +143,7 @@ func prepareForm(form *huh.Form, width int) *huh.Form {
 // Les formulaires huh choisissent leurs couleurs selon un fond clair ou sombre : la réponse
 // (tea.BackgroundColorMsg) passe par App puis par l'écran, jusqu'au formulaire.
 // Chaque formulaire pose la question à son propre terminal : avec SSH, plusieurs utilisateurs
-// partagent le même programme, une variable commune mélangerait leurs couleurs.
+// partagent le même processus (un programme bubbletea chacun), une variable commune mélangerait leurs couleurs.
 func initForm(form *huh.Form) tea.Cmd {
 	return tea.Batch(form.Init(), tea.RequestBackgroundColor)
 }
