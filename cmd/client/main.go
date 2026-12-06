@@ -4,13 +4,15 @@ import (
 	"fmt"
 	"os"
 
+	"leboncoin/internal/api"
 	"leboncoin/internal/client"
 	"leboncoin/internal/ui"
 )
 
 // L'application client est une seule application plein écran (bubbletea) avec des onglets.
 // Les écrans sont dans les autres fichiers du dossier :
-//   - products_tui.go : l'onglet "Annonces" (liste et fiche produit)
+//   - products_tui.go : l'onglet "Annonces" (liste, fiche produit et résultats d'une recherche)
+//   - search.go       : l'onglet "Rechercher" (nom, description, catégorie, prix HT et prix TTC)
 //   - orders.go       : l'onglet "Mes commandes" (tableau, avancement et contenu d'une commande)
 //   - account.go      : connexion, inscription, mot de passe oublié et déconnexion
 // Les produits sont ajoutés par les administrateurs (application d'administration), pas par les clients.
@@ -30,6 +32,7 @@ func main() {
 func visitorTabs(server *client.Client) []ui.Screen {
 	return []ui.Screen{
 		newProductsModel(server, ""),
+		searchScreen(server, ""),
 		loginScreen(server),
 		registerScreen(server),
 		confirmScreen(server, ""),
@@ -41,6 +44,7 @@ func visitorTabs(server *client.Client) []ui.Screen {
 func memberTabs(server *client.Client, email string) []ui.Screen {
 	return []ui.Screen{
 		newProductsModel(server, email),
+		searchScreen(server, email),
 		newOrdersModel(server),
 		logoutScreen(server),
 	}
@@ -52,4 +56,13 @@ func formatPrice(price float64) string {
 	}
 
 	return fmt.Sprintf("%.2f €", price)
+}
+
+// formatProductPrice affiche le prix HT et le prix TTC d'un produit, par exemple « 100.00 € HT (120.00 € TTC) ».
+func formatProductPrice(p api.Product) string {
+	if p.Price == 0 {
+		return "Gratuit"
+	}
+
+	return fmt.Sprintf("%.2f € HT (%.2f € TTC)", p.Price, p.PriceTTC)
 }

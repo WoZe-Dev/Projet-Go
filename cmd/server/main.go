@@ -42,7 +42,7 @@ func main() {
 	authHandler := auth.NewHandler(authStore, mailer)
 	authHandler.Routes(mux)
 
-	product.NewHandler(product.NewStore(db), authStore).Routes(mux)
+	product.NewHandler(product.NewStore(db), authHandler).Routes(mux)
 
 	// Les commandes utilisent les middlewares de authHandler pour protéger leurs routes
 	orderStore := order.NewStore(db)
