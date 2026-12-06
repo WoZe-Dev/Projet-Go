@@ -7,10 +7,18 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"leboncoin/internal/api"
 	"leboncoin/internal/reference"
 )
+
+// MaxTitleLength est le nombre maximum de caractères du titre.
+const MaxTitleLength = 120
+
+// MaxPrice est le prix maximum accepté : la colonne price est NUMERIC(10, 2) dans init.sql,
+// soit 8 chiffres avant la virgule. Au-delà, la base refuserait le produit.
+const MaxPrice = 99_999_999.99
 
 // Catégories et états disponibles pour une annonce.
 var (
@@ -72,14 +80,18 @@ func (p Product) Validate() error {
 	if p.Title == "" {
 		return errors.New("le titre est obligatoire")
 	}
-	if len(p.Title) > 120 {
-		return errors.New("le titre ne doit pas dépasser 120 caractères")
+	// utf8.RuneCountInString compte les caractères : len compterait les octets, et un « é » en prend 2
+	if utf8.RuneCountInString(p.Title) > MaxTitleLength {
+		return fmt.Errorf("le titre ne doit pas dépasser %d caractères", MaxTitleLength)
 	}
 	if p.Description == "" {
 		return errors.New("la description est obligatoire")
 	}
 	if math.IsNaN(p.Price) || math.IsInf(p.Price, 0) || p.Price < 0 {
 		return errors.New("le prix doit être un nombre positif ou nul")
+	}
+	if p.Price > MaxPrice {
+		return errors.New("le prix ne doit pas dépasser 99 999 999,99 €")
 	}
 	if p.Category == "" {
 		return errors.New("la catégorie est obligatoire")

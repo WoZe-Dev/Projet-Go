@@ -38,6 +38,7 @@ func TestValidateErrors(t *testing.T) {
 		{"prix négatif", func(p *Product) { p.Price = -1 }},
 		{"prix NaN", func(p *Product) { p.Price = math.NaN() }},
 		{"prix infini", func(p *Product) { p.Price = math.Inf(1) }},
+		{"prix trop grand pour la base", func(p *Product) { p.Price = 100_000_000 }},
 		{"catégorie vide", func(p *Product) { p.Category = "" }},
 		{"état vide", func(p *Product) { p.Condition = "" }},
 		{"localisation vide", func(p *Product) { p.Location = "" }},
@@ -51,6 +52,20 @@ func TestValidateErrors(t *testing.T) {
 				t.Fatalf("erreur attendue pour %s", tc.name)
 			}
 		})
+	}
+}
+
+func TestValidateLimits(t *testing.T) {
+	// 120 caractères accentués : 240 octets, mais le titre reste valide
+	accents := New(strings.Repeat("é", MaxTitleLength), "Description", MaxPrice, "Loisirs", "Bon état", "Paris", 1)
+	if err := accents.Validate(); err != nil {
+		t.Fatalf("produit à la limite rejeté : %v", err)
+	}
+
+	// Un prix arrondi au centime au-dessus du maximum est refusé
+	rounded := New("Vélo", "Description", 99_999_999.996, "Loisirs", "Bon état", "Paris", 1)
+	if err := rounded.Validate(); err == nil {
+		t.Fatal("erreur attendue pour un prix arrondi à 100 000 000")
 	}
 }
 
