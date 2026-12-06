@@ -6,6 +6,7 @@ import (
 
 	"leboncoin/internal/api"
 	"leboncoin/internal/client"
+	"leboncoin/internal/sshserver"
 	"leboncoin/internal/ui"
 )
 
@@ -20,13 +21,28 @@ import (
 // Les couleurs, les styles et l'application elle-même sont dans internal/ui.
 
 func main() {
-	server := client.New(os.Getenv("SERVER_URL"))
+	var err error
 
-	app := ui.NewApp("boutique en ligne", visitorTabs(server))
-	if err := ui.Run(app); err != nil {
+	// Avec SSH_ADDRESS (exemple : ":2222"), l'application est servie en SSH : chaque connexion
+	// (ssh -p 2222 localhost) reçoit sa propre application. Sinon, elle s'affiche dans ce terminal.
+	if address := os.Getenv("SSH_ADDRESS"); address != "" {
+		err = sshserver.Serve("client", address, newApp)
+	} else {
+		err = ui.Run(newApp())
+	}
+
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// newApp crée une application client. Elle a son propre client HTTP, donc sa propre session de connexion :
+// en SSH, chaque utilisateur connecté a la sienne.
+func newApp() ui.App {
+	server := client.New(os.Getenv("SERVER_URL"))
+
+	return ui.NewApp("boutique en ligne", visitorTabs(server))
 }
 
 // visitorTabs retourne les onglets affichés quand personne n'est connecté.
