@@ -126,7 +126,7 @@ func newProductsModel(apiClient *client.Client, connectedEmail string) *products
 	l.KeyMap.Quit.SetEnabled(false)
 
 	vp := viewport.New(viewport.WithWidth(76), viewport.WithHeight(16))
-	// Les flèches suffisent pour défiler : on garde les lettres libres (d supprime l'annonce)
+	// Les flèches suffisent pour défiler : on garde les lettres libres pour les raccourcis (a ajoute au panier)
 	vp.KeyMap.HalfPageDown.SetEnabled(false)
 
 	return &productsModel{
