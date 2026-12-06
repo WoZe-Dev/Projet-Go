@@ -13,13 +13,8 @@ import (
 )
 
 // paymentDialog ouvre la fenêtre de paiement par carte bancaire : numéro, date d'expiration et CVC.
-// total est le montant affiché dans le titre, pay envoie la carte au serveur et retourne la commande payée.
-//
-// Pour payer le panier, l'onglet du panier ouvre cette fenêtre avec ses lignes :
-//
-//	paymentDialog(total, func(c api.Card) (api.Order, error) {
-//		return server.Pay(api.PaymentRequest{Card: c, Lines: lines})
-//	})
+// total est le montant TTC affiché dans le titre, pay envoie la carte au serveur et retourne la commande payée.
+// Elle sert à payer le panier (onglet "Panier") et une commande en attente (onglet "Mes commandes").
 func paymentDialog(total float64, pay func(api.Card) (api.Order, error)) *ui.Dialog {
 	var number, expiry, cvc string
 
@@ -41,7 +36,7 @@ func paymentDialog(total float64, pay func(api.Card) (api.Order, error)) *ui.Dia
 			return ui.Notice("", err)
 		}
 
-		return ui.Notice(fmt.Sprintf("Paiement accepté (carte •••• %s) : commande %s payée, %s",
+		return ui.Notice(fmt.Sprintf("Paiement accepté (carte •••• %s) : commande %s payée, %s TTC",
 			card.Last4(number), order.Reference, ui.Euros(order.Total)), nil)
 	})
 }

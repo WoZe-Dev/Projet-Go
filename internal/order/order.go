@@ -22,6 +22,8 @@ var (
 	ErrUserNotFound    = errors.New("Utilisateur introuvable")
 	ErrProductNotFound = errors.New("Produit introuvable")
 	ErrNotPending      = errors.New("Cette commande n'est pas en attente de paiement")
+	ErrEmptyBasket     = errors.New("Votre panier est vide")
+	ErrBasketChanged   = errors.New("Votre panier a changé : vérifiez le nouveau total avant de payer")
 )
 
 // Order est une commande enregistrée en base.
@@ -36,13 +38,13 @@ type Order struct {
 	Items        []Item
 }
 
-// Item est un produit d'une commande. Le titre et le prix sont copiés depuis le produit
+// Item est un produit d'une commande. Le titre et le prix TTC sont copiés depuis le produit
 // au moment de la commande : si le produit change de prix plus tard, la commande garde le prix payé.
 type Item struct {
 	ProductID        int
 	ProductReference string
 	Title            string
-	UnitPrice        float64
+	UnitPrice        float64 // prix TTC d'un exemplaire
 	Quantity         int
 }
 
@@ -56,6 +58,12 @@ func (order Order) Total() float64 {
 	// Les float64 font de petites erreurs de calcul (0.1 + 0.2 donne 0.30000000000000004) :
 	// on passe en centimes, on arrondit, puis on revient en euros.
 	return math.Round(total*100) / 100
+}
+
+// SameAmount indique si deux montants en euros sont égaux au centime près.
+// Les float64 font de petites erreurs de calcul : on compare donc des centimes arrondis.
+func SameAmount(a, b float64) bool {
+	return math.Round(a*100) == math.Round(b*100)
 }
 
 // ToAPI convertit la commande en commande envoyée en JSON.

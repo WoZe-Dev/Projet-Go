@@ -36,7 +36,7 @@ func StatusLabel(status string) string {
 type OrderItem struct {
 	ProductReference string  `json:"product_reference"`
 	Title            string  `json:"title"`
-	UnitPrice        float64 `json:"unit_price"`
+	UnitPrice        float64 `json:"unit_price"` // prix TTC d'un exemplaire
 	Quantity         int     `json:"quantity"`
 }
 
@@ -48,7 +48,7 @@ type Order struct {
 	CancelReason string      `json:"cancel_reason,omitempty"`
 	CreatedAt    time.Time   `json:"created_at"`
 	Items        []OrderItem `json:"items"`
-	Total        float64     `json:"total"`
+	Total        float64     `json:"total"` // total TTC
 }
 
 // OrderLine est un produit demandé lors de la création d'une commande.
