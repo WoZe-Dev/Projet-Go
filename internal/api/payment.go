@@ -12,7 +12,7 @@ type Card struct {
 // Le serveur crée alors une commande au statut "payé" et vide le panier.
 type PayBasketRequest struct {
 	Card Card `json:"card"`
-	// Total TTC affiché au client : le paiement est refusé si le panier a changé depuis
+	// Total TTC affiché au client : le paiement est refusé si le total du panier a changé depuis
 	Total float64 `json:"total"`
 }
 

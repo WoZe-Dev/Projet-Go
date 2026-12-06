@@ -218,7 +218,7 @@ func findProducts(tx *sql.Tx, lines []api.OrderLine) ([]Item, error) {
 }
 
 // PayBasket crée une commande "payé" avec le contenu du panier de l'utilisateur, puis vide le panier.
-// expectedTotal est le total TTC que le client a vu avant de payer : si le panier a changé entre-temps
+// expectedTotal est le total TTC que le client a vu avant de payer : si le total a changé entre-temps
 // (quantité, produit retiré, prix modifié), rien n'est enregistré et ErrBasketChanged est retournée.
 func (store *Store) PayBasket(userID int, expectedTotal float64) (Order, error) {
 	// Une seule transaction : la commande est créée et le panier vidé ensemble, ou rien du tout
@@ -228,9 +228,11 @@ func (store *Store) PayBasket(userID int, expectedTotal float64) (Order, error) 
 	}
 	defer tx.Rollback()
 
-	// FOR UPDATE verrouille le panier, ses lignes et leurs produits jusqu'à la fin de la transaction :
-	// pendant le paiement, le panier et les prix ne peuvent pas changer. Si le même panier est payé
-	// deux fois en même temps, le second paiement attend, puis trouve le panier vide.
+	// Le panier et ses lignes sont verrouillés (FOR UPDATE) jusqu'à la fin de la transaction : pendant
+	// le paiement, le panier ne peut pas changer. Si le même panier est payé deux fois en même temps,
+	// le second paiement attend, puis trouve le panier vide.
+	// Les produits ont un verrou partagé (FOR SHARE) : leur prix ne peut pas changer pendant le paiement,
+	// mais d'autres clients peuvent payer ou ajouter les mêmes produits en même temps.
 	var basketID int
 	err = tx.QueryRow(`SELECT id FROM baskets WHERE user_id = $1 FOR UPDATE`, userID).Scan(&basketID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -241,7 +243,10 @@ func (store *Store) PayBasket(userID int, expectedTotal float64) (Order, error) 
 	}
 
 	_, err = tx.Exec(
-		`SELECT 1 FROM basket_items bi JOIN products p ON p.id = bi.product_id WHERE bi.basket_id = $1 FOR UPDATE`,
+		`SELECT 1 FROM basket_items bi JOIN products p ON p.id = bi.product_id
+		WHERE bi.basket_id = $1
+		ORDER BY p.id
+		FOR UPDATE OF bi FOR SHARE OF p`,
 		basketID,
 	)
 	if err != nil {
