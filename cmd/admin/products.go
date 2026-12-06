@@ -237,7 +237,7 @@ func (m *productsScreen) productsTable() string {
 	return table.New().
 		Border(lipgloss.RoundedBorder()).
 		BorderStyle(ui.MutedStyle).
-		Headers("", "Référence", "Titre", "Catégorie", "État", "Prix").
+		Headers("", "Référence", "Titre", "Catégorie", "État", "Prix HT").
 		Rows(rows...).
 		StyleFunc(func(row, col int) lipgloss.Style {
 			if row == table.HeaderRow {
@@ -379,7 +379,7 @@ func deleteProductDialog(server *client.Client, p api.Product) *ui.Dialog {
 	var confirmed bool
 
 	form := huh.NewForm(huh.NewGroup(
-		huh.NewConfirm().Title("Supprimer "+p.Reference+" ("+truncate(p.Title, 24)+") ?").
+		huh.NewConfirm().Title("Supprimer " + p.Reference + " (" + truncate(p.Title, 24) + ") ?").
 			Description("Cette action est définitive").
 			Affirmative("Supprimer").Negative("Annuler").Value(&confirmed),
 	))
@@ -403,7 +403,7 @@ func productForm(title, priceInput, location, category, condition, description *
 		huh.NewGroup(
 			huh.NewInput().Title("Titre").Placeholder("Ex : Vélo de ville").
 				Value(title).Validate(validProductTitle),
-			huh.NewInput().Title("Prix (€)").Placeholder("Ex : 120 ou 0 pour gratuit").
+			huh.NewInput().Title("Prix HT (€)").Placeholder("Ex : 120 ou 0 pour gratuit").
 				Value(priceInput).Validate(validPrice),
 			huh.NewInput().Title("Localisation").Placeholder("Ex : Lyon 69003").
 				Value(location).Validate(required("La localisation")),

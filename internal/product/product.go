@@ -38,7 +38,8 @@ type Product struct {
 	Reference   string
 	Title       string
 	Description string
-	Price       float64
+	Price       float64 // prix hors taxes
+	PriceTTC    float64 // prix toutes taxes comprises, calculé par la base (voir priceTTC dans search.go)
 	Category    string
 	Condition   string
 	Location    string
@@ -110,6 +111,7 @@ func (p Product) ToAPI() api.Product {
 		Title:       p.Title,
 		Description: p.Description,
 		Price:       p.Price,
+		PriceTTC:    p.PriceTTC,
 		Category:    p.Category,
 		Condition:   p.Condition,
 		Location:    p.Location,
