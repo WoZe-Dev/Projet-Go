@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"leboncoin/internal/api"
+	"leboncoin/internal/product"
 	"leboncoin/internal/reference"
 )
 
@@ -189,7 +190,8 @@ func (store *Store) Create(userID int, lines []api.OrderLine, status string) (Or
 	return store.FindByReference(orderReference)
 }
 
-// findProducts retrouve chaque produit demandé et copie son titre et son prix actuels.
+// findProducts retrouve chaque produit demandé et copie son titre et son prix TTC actuels.
+// Une commande enregistre toujours le prix TTC : c'est le prix affiché dans le panier et payé par le client.
 func findProducts(tx *sql.Tx, lines []api.OrderLine) ([]Item, error) {
 	items := make([]Item, 0, len(lines))
 
@@ -197,7 +199,7 @@ func findProducts(tx *sql.Tx, lines []api.OrderLine) ([]Item, error) {
 		item := Item{ProductReference: line.ProductReference, Quantity: line.Quantity}
 
 		err := tx.QueryRow(
-			`SELECT id, title, price FROM products WHERE reference = $1`,
+			`SELECT p.id, p.title, `+product.PriceTTCSQL+` FROM products p WHERE p.reference = $1`,
 			line.ProductReference,
 		).Scan(&item.ProductID, &item.Title, &item.UnitPrice)
 
@@ -213,6 +215,91 @@ func findProducts(tx *sql.Tx, lines []api.OrderLine) ([]Item, error) {
 	}
 
 	return items, nil
+}
+
+// PayBasket crée une commande "payé" avec le contenu du panier de l'utilisateur, puis vide le panier.
+// expectedTotal est le total TTC que le client a vu avant de payer : si le total a changé entre-temps
+// (quantité, produit retiré, prix modifié), rien n'est enregistré et ErrBasketChanged est retournée.
+func (store *Store) PayBasket(userID int, expectedTotal float64) (Order, error) {
+	// Une seule transaction : la commande est créée et le panier vidé ensemble, ou rien du tout
+	tx, err := store.db.Begin()
+	if err != nil {
+		return Order{}, fmt.Errorf("début de la transaction : %w", err)
+	}
+	defer tx.Rollback()
+
+	// Le panier et ses lignes sont verrouillés (FOR UPDATE) jusqu'à la fin de la transaction : pendant
+	// le paiement, le panier ne peut pas changer. Si le même panier est payé deux fois en même temps,
+	// le second paiement attend, puis trouve le panier vide.
+	// Les produits ont un verrou partagé (FOR SHARE) : leur prix ne peut pas changer pendant le paiement,
+	// mais d'autres clients peuvent payer ou ajouter les mêmes produits en même temps.
+	var basketID int
+	err = tx.QueryRow(`SELECT id FROM baskets WHERE user_id = $1 FOR UPDATE`, userID).Scan(&basketID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Order{}, ErrEmptyBasket
+	}
+	if err != nil {
+		return Order{}, fmt.Errorf("recherche du panier : %w", err)
+	}
+
+	_, err = tx.Exec(
+		`SELECT 1 FROM basket_items bi JOIN products p ON p.id = bi.product_id
+		WHERE bi.basket_id = $1
+		ORDER BY p.id
+		FOR UPDATE OF bi FOR SHARE OF p`,
+		basketID,
+	)
+	if err != nil {
+		return Order{}, fmt.Errorf("verrouillage du panier : %w", err)
+	}
+
+	var count int
+	var total float64
+	err = tx.QueryRow(
+		`SELECT COUNT(*), COALESCE(SUM(`+product.PriceTTCSQL+` * bi.quantity), 0)
+		FROM basket_items bi JOIN products p ON p.id = bi.product_id
+		WHERE bi.basket_id = $1`,
+		basketID,
+	).Scan(&count, &total)
+	if err != nil {
+		return Order{}, fmt.Errorf("calcul du total du panier : %w", err)
+	}
+
+	if count == 0 {
+		return Order{}, ErrEmptyBasket
+	}
+	if !SameAmount(total, expectedTotal) {
+		return Order{}, ErrBasketChanged
+	}
+
+	orderID, orderReference, err := insertOrder(tx, userID, api.StatusPaid)
+	if err != nil {
+		return Order{}, err
+	}
+
+	// INSERT ... SELECT copie toutes les lignes du panier dans la commande en une seule requête
+	_, err = tx.Exec(
+		`INSERT INTO order_items (order_id, product_id, product_reference, title, unit_price, quantity)
+		SELECT $1, p.id, p.reference, p.title, `+product.PriceTTCSQL+`, bi.quantity
+		FROM basket_items bi JOIN products p ON p.id = bi.product_id
+		WHERE bi.basket_id = $2
+		ORDER BY p.title`,
+		orderID, basketID,
+	)
+	if err != nil {
+		return Order{}, fmt.Errorf("ajout des produits à la commande : %w", err)
+	}
+
+	// Le panier est vidé mais garde sa référence BSK-XXXXXX
+	if _, err := tx.Exec(`DELETE FROM basket_items WHERE basket_id = $1`, basketID); err != nil {
+		return Order{}, fmt.Errorf("vidage du panier : %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return Order{}, fmt.Errorf("enregistrement de la commande : %w", err)
+	}
+
+	return store.FindByReference(orderReference)
 }
 
 // insertOrder crée la commande avec une nouvelle référence CMD-XXXXXX.

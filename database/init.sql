@@ -64,7 +64,7 @@ CREATE TABLE basket_items (
 );
 
 -- Commandes des clients. Une commande est créée par un administrateur (statut "en attente")
--- ou au paiement d'un panier (statut "payé").
+-- ou au paiement du panier (statut "payé", le panier est alors vidé).
 CREATE TABLE orders (
     id SERIAL PRIMARY KEY,
     -- Identifiant métier affiché au client (ex : CMD-1F2S8B)
@@ -78,7 +78,7 @@ CREATE TABLE orders (
     CHECK ((status = 'annule') = (cancel_reason IS NOT NULL))
 );
 
--- Produits d'une commande. Le titre et le prix sont copiés au moment de la commande :
+-- Produits d'une commande. Le titre et le prix TTC (unit_price) sont copiés au moment de la commande :
 -- si le produit change de prix ou est supprimé plus tard, la commande garde ce qui a été acheté.
 CREATE TABLE order_items (
     id SERIAL PRIMARY KEY,

@@ -1,5 +1,5 @@
-// Package payment gère le paiement par carte bancaire. Un paiement accepté crée une commande
-// au statut "payé" (paiement d'un panier), ou fait passer une commande "en attente" au statut "payé".
+// Package payment gère le paiement par carte bancaire. Un paiement accepté transforme le panier
+// enregistré en commande au statut "payé", ou fait passer une commande "en attente" au statut "payé".
 // Les informations de la carte sont seulement vérifiées : elles ne sont jamais enregistrées.
 package payment
 
@@ -37,24 +37,17 @@ func NewHandler(orders *order.Store, authHandler *auth.Handler) *Handler {
 
 // Routes enregistre les routes du paiement sur le routeur.
 func (handler *Handler) Routes(mux *http.ServeMux) {
-	// Payer des produits (le contenu du panier) : crée une commande payée
-	mux.HandleFunc("POST /api/payments", handler.auth.RequireUser(handler.pay))
+	// Payer le panier enregistré : crée une commande payée et vide le panier
+	mux.HandleFunc("POST /api/basket/payment", handler.auth.RequireUser(handler.payBasket))
 	// Payer une commande "en attente" créée par un administrateur
 	mux.HandleFunc("POST /api/orders/{reference}/payment", handler.auth.RequireUser(handler.payOrder))
 }
 
-// pay vérifie la carte puis crée une commande "payé" avec les produits demandés.
-// Le panier appelle cette route avec ses lignes (référence du produit et quantité).
-func (handler *Handler) pay(w http.ResponseWriter, r *http.Request, user auth.User) {
-	var request api.PaymentRequest
+// payBasket vérifie la carte puis crée une commande "payé" avec le contenu du panier de l'utilisateur connecté.
+func (handler *Handler) payBasket(w http.ResponseWriter, r *http.Request, user auth.User) {
+	var request api.PayBasketRequest
 	if err := web.ReadJSON(r, &request); err != nil {
 		web.WriteMessage(w, http.StatusBadRequest, "Requête invalide")
-		return
-	}
-
-	lines, err := order.NormalizeLines(request.Lines)
-	if err != nil {
-		web.WriteMessage(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -62,13 +55,17 @@ func (handler *Handler) pay(w http.ResponseWriter, r *http.Request, user auth.Us
 		return
 	}
 
-	// La commande et ses produits sont enregistrés dans une seule transaction (voir order.Store.Create)
-	paid, err := handler.orders.Create(user.ID, lines, api.StatusPaid)
-	if errors.Is(err, order.ErrProductNotFound) {
-		web.WriteMessage(w, http.StatusNotFound, err.Error())
+	// La commande est créée et le panier vidé dans une seule transaction (voir order.Store.PayBasket)
+	paid, err := handler.orders.PayBasket(user.ID, request.Total)
+	switch {
+	case errors.Is(err, order.ErrEmptyBasket):
+		web.WriteMessage(w, http.StatusBadRequest, err.Error())
 		return
-	}
-	if err != nil {
+	case errors.Is(err, order.ErrBasketChanged):
+		// 409 Conflict : le panier ne correspond plus au total que le client a accepté de payer
+		web.WriteMessage(w, http.StatusConflict, err.Error())
+		return
+	case err != nil:
 		web.InternalError(w, err)
 		return
 	}
