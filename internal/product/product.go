@@ -2,7 +2,6 @@
 package product
 
 import (
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"math"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"leboncoin/internal/api"
+	"leboncoin/internal/reference"
 )
 
 // Catégories et états disponibles pour une annonce.
@@ -49,7 +49,7 @@ type Product struct {
 
 // GenerateReference génère un identifiant métier aléatoire au format "PDT-XXXXXX".
 func GenerateReference() string {
-	return "PDT-" + rand.Text()[:6]
+	return reference.New(reference.Product)
 }
 
 // New crée un Product nettoyé avec un identifiant métier généré automatiquement.

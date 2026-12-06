@@ -25,3 +25,13 @@ type CreateProductRequest struct {
 	Condition   string  `json:"condition"`
 	Location    string  `json:"location"`
 }
+
+// UpdateProductRequest est envoyé par un administrateur pour modifier un produit.
+type UpdateProductRequest struct {
+	Title       string  `json:"title"`
+	Description string  `json:"description"`
+	Price       float64 `json:"price"`
+	Category    string  `json:"category"`
+	Condition   string  `json:"condition"`
+	Location    string  `json:"location"`
+}
