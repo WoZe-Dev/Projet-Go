@@ -371,7 +371,7 @@ func quantitiesDialog(server *client.Client, userID int, products []api.Product)
 			return ui.Notice("", err)
 		}
 
-		return ui.Notice(fmt.Sprintf("Commande %s créée pour %s (%s)",
+		return ui.Notice(fmt.Sprintf("Commande %s créée pour %s (%s TTC)",
 			created.Reference, created.UserEmail, ui.Euros(created.Total)), nil)
 	})
 }
