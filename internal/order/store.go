@@ -141,7 +141,7 @@ func (store *Store) queryItems(where string, args ...any) (map[int][]Item, error
 }
 
 // Create enregistre une commande pour l'utilisateur userID avec les produits demandés, au statut status.
-// Les lignes doivent déjà être vérifiées par normalizeLines.
+// Les lignes doivent déjà être vérifiées par NormalizeLines.
 func (store *Store) Create(userID int, lines []api.OrderLine, status string) (Order, error) {
 	// Hors cours : une transaction regroupe plusieurs requêtes : soit toutes sont enregistrées (Commit),
 	// soit aucune (Rollback). Si un produit est introuvable, la commande n'est donc pas créée à moitié.
@@ -241,6 +241,30 @@ func insertOrder(tx *sql.Tx, userID int, status string) (int, string, error) {
 	}
 
 	return 0, "", errors.New("création de la commande : aucune référence libre trouvée")
+}
+
+// MarkPaid passe une commande "en attente" au statut "payé".
+// La condition sur le statut dans la requête empêche de payer deux fois la même commande,
+// même si deux paiements arrivent en même temps : le second ne modifie aucune ligne.
+func (store *Store) MarkPaid(orderID int) error {
+	result, err := store.db.Exec(
+		`UPDATE orders SET status = $2 WHERE id = $1 AND status = $3`,
+		orderID, api.StatusPaid, api.StatusPending,
+	)
+	if err != nil {
+		return fmt.Errorf("paiement de la commande : %w", err)
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("lecture du résultat : %w", err)
+	}
+
+	if rows == 0 {
+		return ErrNotPending
+	}
+
+	return nil
 }
 
 // UpdateStatus change le statut d'une commande. cancelReason est vide sauf pour une annulation.
