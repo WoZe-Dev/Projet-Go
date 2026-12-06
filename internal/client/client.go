@@ -183,22 +183,6 @@ func (client *Client) GetProduct(id int) (api.Product, error) {
 	return product, err
 }
 
-// CreateProduct dépose une nouvelle annonce (nécessite d'être connecté).
-func (client *Client) CreateProduct(request api.CreateProductRequest) (api.Product, error) {
-	var product api.Product
-	err := client.send(http.MethodPost, "/api/products", request, &product)
-
-	return product, err
-}
-
-// DeleteProduct supprime une annonce appartenant à l'utilisateur connecté.
-func (client *Client) DeleteProduct(id int) (string, error) {
-	var response api.MessageResponse
-	err := client.send(http.MethodDelete, fmt.Sprintf("/api/products/%d", id), nil, &response)
-
-	return response.Message, err
-}
-
 // ListAdminProducts récupère tous les produits (administrateurs uniquement).
 func (client *Client) ListAdminProducts() ([]api.Product, error) {
 	var products []api.Product

@@ -33,7 +33,7 @@ func loginScreen(server *client.Client) ui.Screen {
 				return ui.Notice("", err)
 			}
 
-			// Même écriture que sur le serveur, pour reconnaître ses propres annonces
+			// Même écriture que sur le serveur (email sans espaces et en minuscules)
 			connected := strings.ToLower(strings.TrimSpace(email))
 
 			return ui.SetTabsMsg{User: connected, Tabs: memberTabs(server, connected), Notice: "Connexion réussie"}

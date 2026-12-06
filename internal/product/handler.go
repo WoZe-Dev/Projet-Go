@@ -24,14 +24,12 @@ func NewHandler(store *Store, authHandler *auth.Handler) *Handler {
 
 // Routes enregistre les routes des produits sur le routeur.
 func (handler *Handler) Routes(mux *http.ServeMux) {
-	// Consultation publique et actions d'un utilisateur connecté
+	// Consultation publique : un visiteur peut aussi voir et chercher les produits
 	mux.HandleFunc("GET /api/products", handler.list)
 	mux.HandleFunc("POST /api/products/search", handler.search)
 	mux.HandleFunc("GET /api/products/{id}", handler.get)
-	mux.HandleFunc("POST /api/products", handler.auth.RequireUser(handler.create))
-	mux.HandleFunc("DELETE /api/products/{id}", handler.auth.RequireUser(handler.delete))
 
-	// Gestion des produits (administrateurs uniquement)
+	// Gestion des produits (administrateurs uniquement) : seul un administrateur ajoute, modifie ou supprime un produit
 	mux.HandleFunc("GET /api/admin/products", handler.auth.RequireAdmin(handler.adminList))
 	mux.HandleFunc("GET /api/admin/products/{id}", handler.auth.RequireAdmin(handler.adminGet))
 	mux.HandleFunc("POST /api/admin/products", handler.auth.RequireAdmin(handler.create))
@@ -104,7 +102,7 @@ func (handler *Handler) get(w http.ResponseWriter, r *http.Request) {
 	web.WriteJSON(w, http.StatusOK, p.ToAPI())
 }
 
-// create enregistre une nouvelle annonce pour l'utilisateur connecté (client ou administrateur).
+// create enregistre un nouveau produit ajouté par l'administrateur connecté.
 func (handler *Handler) create(w http.ResponseWriter, r *http.Request, user auth.User) {
 	var request api.CreateProductRequest
 	if err := web.ReadJSON(r, &request); err != nil {
@@ -133,26 +131,6 @@ func (handler *Handler) create(w http.ResponseWriter, r *http.Request, user auth
 	}
 
 	web.WriteJSON(w, http.StatusCreated, created.ToAPI())
-}
-
-// delete supprime une annonce appartenant à l'utilisateur connecté.
-func (handler *Handler) delete(w http.ResponseWriter, r *http.Request, user auth.User) {
-	id, ok := pathID(w, r)
-	if !ok {
-		return
-	}
-
-	err := handler.store.Delete(id, user.ID)
-	if errors.Is(err, ErrNotFound) {
-		web.WriteMessage(w, http.StatusNotFound, "Produit introuvable ou non autorisé")
-		return
-	}
-	if err != nil {
-		web.InternalError(w, err)
-		return
-	}
-
-	web.WriteMessage(w, http.StatusOK, "Annonce supprimée")
 }
 
 // adminList renvoie la liste de tous les produits (administrateur).

@@ -34,7 +34,6 @@ var (
 	moveKey    = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "choisir"))
 	scrollKey  = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "défiler"))
 	backKey    = key.NewBinding(key.WithKeys("esc"), key.WithHelp("échap", "retour"))
-	deleteKey  = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "supprimer mon annonce"))
 	keepKey    = key.NewBinding(key.WithKeys("enter"), key.WithHelp("entrée", "garder le filtre"))
 	clearKey   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("échap", "effacer"))
 	allKey     = key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "toutes les annonces"))
@@ -74,11 +73,6 @@ func (i productItem) FilterValue() string {
 type productsLoadedMsg struct {
 	products []api.Product
 	err      error
-}
-
-type productDeletedMsg struct {
-	message string
-	err     error
 }
 
 type browserState int
@@ -132,7 +126,7 @@ func newProductsModel(apiClient *client.Client, connectedEmail string) *products
 	l.KeyMap.Quit.SetEnabled(false)
 
 	vp := viewport.New(viewport.WithWidth(76), viewport.WithHeight(16))
-	// Les flèches suffisent pour défiler : on garde les lettres libres (d supprime l'annonce)
+	// Les flèches suffisent pour défiler : on garde les lettres libres pour les raccourcis (a ajoute au panier)
 	vp.KeyMap.HalfPageDown.SetEnabled(false)
 
 	return &productsModel{
@@ -180,9 +174,6 @@ func (m *productsModel) Help() []key.Binding {
 		if m.connectedEmail != "" {
 			bindings = append(bindings, addToBasketKey)
 		}
-		if m.selected != nil && m.isOwner(*m.selected) {
-			bindings = append(bindings, deleteKey)
-		}
 		return bindings
 	case m.list.FilterState() == list.Filtering:
 		return []key.Binding{keepKey, clearKey}
@@ -226,13 +217,6 @@ func (m *productsModel) loadProductsCmd() tea.Cmd {
 	}
 }
 
-func (m *productsModel) deleteProductCmd(id int) tea.Cmd {
-	return func() tea.Msg {
-		message, err := m.apiClient.DeleteProduct(id)
-		return productDeletedMsg{message: message, err: err}
-	}
-}
-
 func (m *productsModel) Update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -258,14 +242,6 @@ func (m *productsModel) Update(msg tea.Msg) tea.Cmd {
 		m.list.SetItems(items)
 		m.state = stateList
 		return nil
-
-	case productDeletedMsg:
-		if msg.err != nil {
-			return func() tea.Msg { return ui.Notice("", msg.err) }
-		}
-		// Retour à la liste rechargée, et notification du succès
-		m.selected = nil
-		return tea.Batch(m.Init(), func() tea.Msg { return ui.Notice(msg.message, nil) })
 
 	case spinner.TickMsg:
 		if m.state == stateLoading {
@@ -317,10 +293,6 @@ func (m *productsModel) Update(msg tea.Msg) tea.Cmd {
 				if m.selected != nil {
 					return m.addToBasket(*m.selected)
 				}
-			case "d":
-				if m.selected != nil && m.isOwner(*m.selected) {
-					return m.deleteProductCmd(m.selected.ID)
-				}
 			}
 		}
 	}
@@ -346,10 +318,6 @@ func (m *productsModel) resizeComponents() {
 	m.viewport.SetWidth(m.width)
 	// La fiche garde 5 lignes pour son en-tête (titre, prix, marge et trait orange)
 	m.viewport.SetHeight(max(3, m.height-5))
-}
-
-func (m *productsModel) isOwner(p api.Product) bool {
-	return m.connectedEmail != "" && strings.EqualFold(m.connectedEmail, p.SellerEmail)
 }
 
 func (m *productsModel) renderProductDetail(p api.Product) string {

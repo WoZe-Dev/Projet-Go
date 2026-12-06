@@ -58,10 +58,12 @@ func (store *Store) Create(p Product) (Product, error) {
 
 // selectProducts lit les produits avec l'email de leur vendeur et leur prix TTC calculé.
 // Les colonnes sont dans le même ordre que dans scanProduct.
+// LEFT JOIN garde aussi les produits dont le compte du vendeur a été supprimé (seller_id NULL) :
+// COALESCE remplace alors l'identifiant par 0 et l'email par "compte supprimé".
 const selectProducts = `SELECT p.id, p.reference, p.title, p.description, p.price, ` + PriceTTCSQL + `,
-	p.category, p.condition, p.location, p.seller_id, u.email, p.created_at
+	p.category, p.condition, p.location, COALESCE(p.seller_id, 0), COALESCE(u.email, 'compte supprimé'), p.created_at
 	FROM products p
-	JOIN users u ON u.id = p.seller_id`
+	LEFT JOIN users u ON u.id = p.seller_id`
 
 // orderByNewest trie les produits du plus récent au plus ancien.
 const orderByNewest = ` ORDER BY p.created_at DESC, p.id DESC`
@@ -158,19 +160,6 @@ func (store *Store) Update(id int, p Product) (Product, error) {
 	}
 
 	return store.FindByID(id)
-}
-
-// Delete supprime un produit appartenant au vendeur sellerID.
-func (store *Store) Delete(id, sellerID int) error {
-	result, err := store.db.Exec(
-		`DELETE FROM products WHERE id = $1 AND seller_id = $2`,
-		id, sellerID,
-	)
-	if err != nil {
-		return fmt.Errorf("suppression du produit : %w", err)
-	}
-
-	return checkOneRow(result)
 }
 
 // DeleteByID supprime un produit par son identifiant (action d'un administrateur).
