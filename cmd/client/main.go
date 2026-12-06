@@ -13,6 +13,7 @@ import (
 // Les écrans sont dans les autres fichiers du dossier :
 //   - products_tui.go : l'onglet "Annonces" (liste, fiche produit et résultats d'une recherche)
 //   - search.go       : l'onglet "Rechercher" (nom, description, catégorie, prix HT et prix TTC)
+//   - basket.go       : l'onglet "Panier" (quantités, retrait d'un produit et total TTC)
 //   - orders.go       : l'onglet "Mes commandes" (tableau, avancement et contenu d'une commande)
 //   - account.go      : connexion, inscription, mot de passe oublié et déconnexion
 // Les produits sont ajoutés par les administrateurs (application d'administration), pas par les clients.
@@ -45,6 +46,7 @@ func memberTabs(server *client.Client, email string) []ui.Screen {
 	return []ui.Screen{
 		newProductsModel(server, email),
 		searchScreen(server, email),
+		newBasketModel(server),
 		newOrdersModel(server),
 		logoutScreen(server),
 	}

@@ -58,7 +58,7 @@ func (store *Store) Create(p Product) (Product, error) {
 
 // selectProducts lit les produits avec l'email de leur vendeur et leur prix TTC calculé.
 // Les colonnes sont dans le même ordre que dans scanProduct.
-const selectProducts = `SELECT p.id, p.reference, p.title, p.description, p.price, ` + priceTTC + `,
+const selectProducts = `SELECT p.id, p.reference, p.title, p.description, p.price, ` + PriceTTCSQL + `,
 	p.category, p.condition, p.location, p.seller_id, u.email, p.created_at
 	FROM products p
 	JOIN users u ON u.id = p.seller_id`

@@ -8,10 +8,11 @@ import (
 	"leboncoin/internal/api"
 )
 
-// priceTTC calcule le prix TTC en SQL : prix HT + TVA de 20 %, arrondi au centime.
+// PriceTTCSQL calcule le prix TTC en SQL : prix HT + TVA de 20 %, arrondi au centime.
+// Il s'utilise dans une requête où la table products s'appelle p (FROM products p), par exemple pour le panier.
 // Le calcul est fait par PostgreSQL : la colonne price est un nombre décimal exact (NUMERIC),
 // il n'y a donc pas d'erreur d'arrondi comme avec un float64.
-const priceTTC = "ROUND(p.price * 1.20, 2)"
+const PriceTTCSQL = "ROUND(p.price * 1.20, 2)"
 
 // MaxSearchPrice est le plus grand prix qu'on peut chercher (la colonne price va jusqu'à 99 999 999,99).
 const MaxSearchPrice = 99999999.99
@@ -72,10 +73,10 @@ func searchConditions(search api.ProductSearch) ([]string, []any) {
 		add("p.price <= $%d", *search.MaxPrice)
 	}
 	if search.MinPriceTTC != nil {
-		add(priceTTC+" >= $%d", *search.MinPriceTTC)
+		add(PriceTTCSQL+" >= $%d", *search.MinPriceTTC)
 	}
 	if search.MaxPriceTTC != nil {
-		add(priceTTC+" <= $%d", *search.MaxPriceTTC)
+		add(PriceTTCSQL+" <= $%d", *search.MaxPriceTTC)
 	}
 
 	return conditions, args

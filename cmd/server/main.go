@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"leboncoin/internal/auth"
+	"leboncoin/internal/basket"
 	"leboncoin/internal/mail"
 	"leboncoin/internal/order"
 	"leboncoin/internal/payment"
@@ -43,6 +44,9 @@ func main() {
 	authHandler.Routes(mux)
 
 	product.NewHandler(product.NewStore(db), authHandler).Routes(mux)
+
+	// Le panier de l'utilisateur connecté (routes protégées par authHandler.RequireUser)
+	basket.NewHandler(basket.NewStore(db), authHandler).Routes(mux)
 
 	// Les commandes utilisent les middlewares de authHandler pour protéger leurs routes
 	orderStore := order.NewStore(db)

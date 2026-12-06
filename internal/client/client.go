@@ -133,6 +133,48 @@ func (client *Client) SearchProducts(search api.ProductSearch) ([]api.Product, e
 	return products, err
 }
 
+// GetBasket récupère le panier de l'utilisateur connecté.
+func (client *Client) GetBasket() (api.Basket, error) {
+	var basket api.Basket
+	err := client.send(http.MethodGet, "/api/basket", nil, &basket)
+
+	return basket, err
+}
+
+// AddToBasket ajoute quantity exemplaires d'un produit au panier et retourne le panier à jour.
+func (client *Client) AddToBasket(productID, quantity int) (api.Basket, error) {
+	var basket api.Basket
+	request := api.AddToBasketRequest{ProductID: productID, Quantity: quantity}
+	err := client.send(http.MethodPost, "/api/basket/items", request, &basket)
+
+	return basket, err
+}
+
+// UpdateBasketItem change la quantité d'un produit du panier (0 le retire) et retourne le panier à jour.
+func (client *Client) UpdateBasketItem(productID, quantity int) (api.Basket, error) {
+	var basket api.Basket
+	request := api.UpdateBasketItemRequest{Quantity: quantity}
+	err := client.send(http.MethodPut, fmt.Sprintf("/api/basket/items/%d", productID), request, &basket)
+
+	return basket, err
+}
+
+// RemoveFromBasket retire un produit du panier et retourne le panier à jour.
+func (client *Client) RemoveFromBasket(productID int) (api.Basket, error) {
+	var basket api.Basket
+	err := client.send(http.MethodDelete, fmt.Sprintf("/api/basket/items/%d", productID), nil, &basket)
+
+	return basket, err
+}
+
+// ClearBasket vide le panier et retourne le panier (vide) à jour.
+func (client *Client) ClearBasket() (api.Basket, error) {
+	var basket api.Basket
+	err := client.send(http.MethodDelete, "/api/basket", nil, &basket)
+
+	return basket, err
+}
+
 // GetProduct récupère la fiche détaillée d'un produit.
 func (client *Client) GetProduct(id int) (api.Product, error) {
 	var product api.Product
