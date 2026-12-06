@@ -37,7 +37,9 @@ CREATE TABLE products (
     category TEXT NOT NULL,
     condition TEXT NOT NULL,
     location TEXT NOT NULL,
-    seller_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    -- Administrateur qui a ajouté le produit. Si son compte est supprimé, le produit reste en vente
+    -- (ON DELETE SET NULL) : supprimer un compte ne doit pas vider le catalogue.
+    seller_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
