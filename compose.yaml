@@ -96,6 +96,47 @@ services:
     depends_on:
       - server
 
+  # Application client en SSH : ssh -p 2222 localhost
+  # Chaque connexion SSH reçoit sa propre application (et sa propre session de connexion).
+  client-ssh:
+    build: .
+    user: go
+    working_dir: /home/go
+    command: go run ./cmd/client
+    # Seulement sur cette machine (127.0.0.1) : le serveur SSH ne demande pas de mot de passe
+    ports:
+      - "127.0.0.1:2222:2222"
+    volumes:
+      - .:/home/go
+      - go:/go
+    environment:
+      GOCACHE: /go/cache
+      # La clé du serveur SSH est gardée dans ce dossier (volume "go")
+      XDG_CONFIG_HOME: /go/config
+      SERVER_URL: http://server:8080
+      SSH_ADDRESS: ":2222"
+    depends_on:
+      - server
+
+  # Application d'administration en SSH : ssh -p 2223 localhost
+  admin-ssh:
+    build: .
+    user: go
+    working_dir: /home/go
+    command: go run ./cmd/admin
+    ports:
+      - "127.0.0.1:2223:2223"
+    volumes:
+      - .:/home/go
+      - go:/go
+    environment:
+      GOCACHE: /go/cache
+      XDG_CONFIG_HOME: /go/config
+      SERVER_URL: http://server:8080
+      SSH_ADDRESS: ":2223"
+    depends_on:
+      - server
+
 volumes:
   database:
   # Cache et réglages Go partagés (modules téléchargés, compilation) pour ne pas tout refaire à chaque lancement
