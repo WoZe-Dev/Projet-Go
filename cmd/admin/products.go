@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"leboncoin/internal/api"
 	"leboncoin/internal/client"
@@ -450,8 +451,9 @@ func validProductTitle(input string) error {
 	if cleaned == "" {
 		return errors.New("Le titre est obligatoire")
 	}
-	if len(cleaned) > 120 {
-		return errors.New("Le titre ne doit pas dépasser 120 caractères")
+	// Compte les caractères (pas les octets), comme le serveur
+	if utf8.RuneCountInString(cleaned) > product.MaxTitleLength {
+		return fmt.Errorf("Le titre ne doit pas dépasser %d caractères", product.MaxTitleLength)
 	}
 
 	return nil
@@ -467,6 +469,10 @@ func parsePrice(input string) (float64, error) {
 	price, err := strconv.ParseFloat(cleaned, 64)
 	if err != nil || math.IsNaN(price) || math.IsInf(price, 0) || price < 0 {
 		return 0, errors.New("Prix invalide (entrez un nombre positif, ex : 49.90)")
+	}
+	// Même limite que le serveur, avec le même arrondi au centime
+	if math.Round(price*100)/100 > product.MaxPrice {
+		return 0, errors.New("Prix trop élevé (99 999 999,99 € maximum)")
 	}
 
 	return price, nil

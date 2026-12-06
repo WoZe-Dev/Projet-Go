@@ -21,6 +21,8 @@ func TestParsePrice(t *testing.T) {
 		{"vide", "  ", 0, true},
 		{"NaN", "NaN", 0, true},
 		{"Inf", "Inf", 0, true},
+		{"maximum de la base", "99999999.99", 99999999.99, false},
+		{"trop grand pour la base", "100000000", 0, true},
 	}
 
 	for _, tt := range tests {
@@ -51,6 +53,10 @@ func TestValidProductTitle(t *testing.T) {
 	}
 	if err := validProductTitle(strings.Repeat("a", 121)); err == nil {
 		t.Fatal("titre trop long accepté")
+	}
+	// 120 caractères accentués (240 octets) restent valides
+	if err := validProductTitle(strings.Repeat("é", 120)); err != nil {
+		t.Fatalf("titre accentué de 120 caractères rejeté : %v", err)
 	}
 }
 

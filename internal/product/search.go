@@ -14,8 +14,8 @@ import (
 // il n'y a donc pas d'erreur d'arrondi comme avec un float64.
 const PriceTTCSQL = "ROUND(p.price * 1.20, 2)"
 
-// MaxSearchPrice est le plus grand prix qu'on peut chercher (la colonne price va jusqu'à 99 999 999,99).
-const MaxSearchPrice = 99999999.99
+// MaxSearchPrice est le plus grand prix qu'on peut chercher : le prix maximum d'un produit.
+const MaxSearchPrice = MaxPrice
 
 // ValidateSearch vérifie les critères d'une recherche : prix positifs, minimum inférieur au maximum
 // et catégorie connue. Elle sert au serveur et à l'application client.
