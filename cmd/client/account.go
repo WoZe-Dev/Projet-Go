@@ -86,7 +86,7 @@ func confirmScreen(server *client.Client, email string) ui.Screen {
 
 			email, code = "", ""
 
-			return ui.Notice(message+" : vous pouvez vous connecter", nil)
+			return ui.Notice(message, nil)
 		},
 	)
 }
